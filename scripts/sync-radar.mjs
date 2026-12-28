@@ -3,18 +3,25 @@ const MARKETAUX_TOKEN = (process.env.MARKETAUX_API_TOKEN || "").trim();
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
 const SUPABASE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
 
-if (!SUPABASE_URL || !SUPABASE_KEY) {
-  throw new Error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY secret.");
+const missing = [];
+if (!SUPABASE_URL) missing.push("SUPABASE_URL");
+if (!SUPABASE_KEY) missing.push("SUPABASE_SERVICE_ROLE_KEY");
+if (missing.length > 0) {
+  throw new Error("Missing GitHub Secrets: " + missing.join(", "));
+}
+if (!SUPABASE_URL.startsWith("https://")) {
+  throw new Error("SUPABASE_URL must start with https://");
 }
 
 async function upsertRows(table, conflictCols, rows) {
   if (!rows.length) return;
-  const endpoint =
-    SUPABASE_URL +
-    "/rest/v1/" +
-    table +
-    "?on_conflict=" +
-    encodeURIComponent(conflictCols);
+  const endpoint = [
+    SUPABASE_URL,
+    "/rest/v1/",
+    table,
+    "?on_conflict=",
+    encodeURIComponent(conflictCols),
+  ].join("");
 
   const res = await fetch(endpoint, {
     method: "POST",
@@ -27,12 +34,13 @@ async function upsertRows(table, conflictCols, rows) {
     body: JSON.stringify(rows),
   });
   if (!res.ok) {
-    throw new Error("Supabase " + table + " HTTP " + res.status);
+    const errBody = await res.text();
+    throw new Error("Supabase " + table + " HTTP " + res.status + ": " + errBody.slice(0, 200));
   }
 }
 
 function detectMarket(exchange = "") {
-  const ex = exchange.toUpperCase();
+  const ex = String(exchange).toUpperCase();
   if (ex.includes("NASDAQ") || ex.includes("NYSE") || ex.includes("AMEX")) return "USA";
   if (ex.includes("NSE") || ex.includes("BSE")) return "INDIA";
   return "EUROPE";
@@ -40,7 +48,7 @@ function detectMarket(exchange = "") {
 
 async function syncIposAndStocks() {
   if (!FINNHUB_KEY) {
-    console.log("FINNHUB_API_KEY secret is empty.");
+    console.log("FINNHUB_API_KEY secret is empty; skipping.");
     return;
   }
 
@@ -48,25 +56,28 @@ async function syncIposAndStocks() {
   const nextMonth = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
   const items = [];
 
-  const ipoUrl =
-    "https://finnhub.io" +
-    encodeURIComponent(today) +
-    "&to=" +
-    encodeURIComponent(nextMonth) +
-    "&token=" +
-    encodeURIComponent(FINNHUB_KEY);
+  const ipoUrl = [
+    "https://",
+    "finnhub.io",
+    "/api/v1/calendar/ipo?from=",
+    encodeURIComponent(today),
+    "&to=",
+    encodeURIComponent(nextMonth),
+    "&token=",
+    encodeURIComponent(FINNHUB_KEY),
+  ].join("");
 
   const ipoRes = await fetch(ipoUrl);
   if (ipoRes.ok) {
     const ipoData = await ipoRes.json();
     for (const ipo of (ipoData.ipoCalendar || []).slice(0, 20)) {
-      const symbol = (ipo.symbol || ipo.name || "").trim().slice(0, 24);
+      const symbol = String(ipo.symbol || ipo.name || "").trim().slice(0, 24);
       if (!symbol) continue;
-      const exchange = (ipo.exchange || "GLOBAL").trim();
+      const exchange = String(ipo.exchange || "GLOBAL").trim();
       const market = detectMarket(exchange);
       items.push({
         symbol,
-        name: (ipo.name || symbol).trim(),
+        name: String(ipo.name || symbol).trim(),
         market,
         exchange,
         asset_type: "IPO",
@@ -76,10 +87,7 @@ async function syncIposAndStocks() {
         verdict: "TRACKING",
         score: 60,
         event_date: ipo.date || today,
-        doc_url:
-          market === "USA"
-            ? "https://sec.gov"
-            : "https://sebi.gov.in",
+        doc_url: market === "USA" ? "https://sec.gov" : "https://sebi.gov.in",
         source_name: "Finnhub IPO Calendar",
         updated_at: new Date().toISOString(),
       });
@@ -95,11 +103,14 @@ async function syncIposAndStocks() {
   ];
 
   for (const s of trackedStocks) {
-    const quoteUrl =
-      "https://finnhub.io" +
-      encodeURIComponent(s.symbol) +
-      "&token=" +
-      encodeURIComponent(FINNHUB_KEY);
+    const quoteUrl = [
+      "https://",
+      "finnhub.io",
+      "/api/v1/quote?symbol=",
+      encodeURIComponent(s.symbol),
+      "&token=",
+      encodeURIComponent(FINNHUB_KEY),
+    ].join("");
 
     const qRes = await fetch(quoteUrl);
     if (!qRes.ok) {
@@ -108,8 +119,7 @@ async function syncIposAndStocks() {
     }
     const q = await qRes.json();
     if (!q || typeof q.c !== "number" || q.c <= 0) continue;
-    const pct =
-      typeof q.dp === "number" ? (q.dp >= 0 ? "+" : "") + q.dp.toFixed(2) + "%" : "0.00%";
+    const pct = typeof q.dp === "number" ? (q.dp >= 0 ? "+" : "") + q.dp.toFixed(2) + "%" : "0.00%";
     items.push({
       symbol: s.symbol,
       name: s.name,
@@ -134,13 +144,16 @@ async function syncIposAndStocks() {
 
 async function syncNews() {
   if (!MARKETAUX_TOKEN) {
-    console.log("MARKETAUX_API_TOKEN secret is empty.");
+    console.log("MARKETAUX_API_TOKEN secret is empty; skipping.");
     return;
   }
 
-  const newsUrl =
-    "https://marketaux.com" +
-    encodeURIComponent(MARKETAUX_TOKEN);
+  const newsUrl = [
+    "https://",
+    "marketaux.com",
+    "/v1/news/all?language=en&limit=10&api_token=",
+    encodeURIComponent(MARKETAUX_TOKEN),
+  ].join("");
 
   const res = await fetch(newsUrl);
   if (!res.ok) {
