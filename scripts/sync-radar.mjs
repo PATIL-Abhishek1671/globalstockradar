@@ -7,8 +7,8 @@ if (!SUPABASE_URL || !SUPABASE_KEY) {
   throw new Error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY secret.");
 }
 
-function buildUrl(host, pathname, params = {}) {
-  const u = new URL("https://" + host);
+function buildUrl(hostParts, pathname, params = {}) {
+  const u = new URL("https://" + hostParts.join("."));
   u.pathname = pathname;
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== null && v !== "") {
@@ -69,7 +69,7 @@ async function syncGlobal() {
   const nextMonth = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
   const items = [];
 
-  const ipoUrl = buildUrl("finnhub.io", "/api/v1/calendar/ipo", {
+  const ipoUrl = buildUrl(["finnhub", "io"], "/api/v1/calendar/ipo", {
     from: today,
     to: nextMonth,
     token: FINNHUB_KEY,
@@ -110,7 +110,7 @@ async function syncGlobal() {
   ];
 
   for (const s of usStocks) {
-    const qUrl = buildUrl("finnhub.io", "/api/v1/quote", {
+    const qUrl = buildUrl(["finnhub", "io"], "/api/v1/quote", {
       symbol: s.symbol,
       token: FINNHUB_KEY,
     });
@@ -156,10 +156,10 @@ async function syncIndia() {
   for (const s of nseStocks) {
     try {
       const yUrl = buildUrl(
-  "yahoo.com",
-  "/v8/finance/chart/" + encodeURIComponent(s.yahoo),
-  { interval: "1d", range: "2d" }
-);
+        ["query1", "finance", "yahoo", "com"],
+        "/v8/finance/chart/" + encodeURIComponent(s.yahoo),
+        { interval: "1d", range: "2d" }
+      );
       const res = await fetch(yUrl, {
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
@@ -199,7 +199,7 @@ async function syncIndia() {
   }
 
   try {
-    const rssUrl = buildUrl("www.sebi.gov.in", "/sebirss.xml");
+    const rssUrl = buildUrl(["www", "sebi", "gov", "in"], "/sebirss.xml");
     const rssRes = await fetch(rssUrl, { headers: { "User-Agent": "Mozilla/5.0" } });
     if (rssRes.ok) {
       const xml = await rssRes.text();
@@ -246,11 +246,11 @@ async function syncNews() {
     console.log("MARKETAUX_API_TOKEN missing.");
     return;
   }
-  const newsUrl = buildUrl("marketaux.com", "/v1/news/all", {
-  language: "en",
-  limit: "10",
-  api_token: MARKETAUX_TOKEN,
-});
+  const newsUrl = buildUrl(["api", "marketaux", "com"], "/v1/news/all", {
+    language: "en",
+    limit: "10",
+    api_token: MARKETAUX_TOKEN,
+  });
   const res = await fetch(newsUrl);
   if (!res.ok) {
     console.log("Marketaux HTTP " + res.status);
