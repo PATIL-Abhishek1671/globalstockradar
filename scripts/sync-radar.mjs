@@ -156,10 +156,10 @@ async function syncIndia() {
   for (const s of nseStocks) {
     try {
       const yUrl = buildUrl(
-        "yahoo.com",
-        "/v8/finance/chart/" + encodeURIComponent(s.yahoo),
-        { interval: "1d", range: "2d" }
-      );
+  "yahoo.com",
+  "/v8/finance/chart/" + encodeURIComponent(s.yahoo),
+  { interval: "1d", range: "2d" }
+);
       const res = await fetch(yUrl, {
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
@@ -247,10 +247,10 @@ async function syncNews() {
     return;
   }
   const newsUrl = buildUrl("marketaux.com", "/v1/news/all", {
-    language: "en",
-    limit: "10",
-    api_token: MARKETAUX_TOKEN,
-  });
+  language: "en",
+  limit: "10",
+  api_token: MARKETAUX_TOKEN,
+});
   const res = await fetch(newsUrl);
   if (!res.ok) {
     console.log("Marketaux HTTP " + res.status);
