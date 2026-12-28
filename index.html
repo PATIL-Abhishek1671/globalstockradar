@@ -49,7 +49,7 @@
         }
         @media (min-width: 760px) {
             .nav-grid { grid-template-columns: auto minmax(260px, 430px) auto; gap: 16px; }
-            .search-box { grid-column: auto !important; order: 2; }
+            .search-box { grid-column: auto; order: 2; }
             .watch-btn { order: 3; }
         }
         .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -197,13 +197,13 @@
                 </div>
             </a>
 
-            <button type="button" id="watchlistBtn" class="watch-btn" onclick="toggleWatchlistOnly()">
+            <button type="button" id="watchlistBtn" class="watch-btn">
                 <span>★ Watchlist</span>
                 <span class="badge-num" id="watchCount">0</span>
             </button>
 
             <div class="search-box">
-                <input type="search" id="searchInput" oninput="renderCards()" placeholder="Search company, ticker, NSE, NASDAQ...">
+                <input type="search" id="searchInput" placeholder="Search company, ticker, NSE, NASDAQ...">
             </div>
         </div>
     </header>
@@ -230,15 +230,15 @@
 
         <section class="filters">
             <div class="pill-row">
-                <button type="button" class="pill m-pill active" onclick="setMarket('ALL', this)">All World</button>
-                <button type="button" class="pill m-pill" onclick="setMarket('INDIA', this)">India</button>
-                <button type="button" class="pill m-pill" onclick="setMarket('USA', this)">USA</button>
-                <button type="button" class="pill m-pill" onclick="setMarket('EUROPE', this)">Europe</button>
+                <button type="button" class="pill m-pill active" data-market="ALL">All World</button>
+                <button type="button" class="pill m-pill" data-market="INDIA">India</button>
+                <button type="button" class="pill m-pill" data-market="USA">USA</button>
+                <button type="button" class="pill m-pill" data-market="EUROPE">Europe</button>
             </div>
             <div class="pill-row">
-                <button type="button" class="pill t-pill active" onclick="setType('ALL', this)">All</button>
-                <button type="button" class="pill t-pill" onclick="setType('IPO', this)">IPOs</button>
-                <button type="button" class="pill t-pill" onclick="setType('STOCK', this)">Listed</button>
+                <button type="button" class="pill t-pill active" data-type="ALL">All</button>
+                <button type="button" class="pill t-pill" data-type="IPO">IPOs</button>
+                <button type="button" class="pill t-pill" data-type="STOCK">Listed</button>
             </div>
         </section>
 
@@ -260,15 +260,15 @@
             <div class="calc-grid">
                 <label class="field">
                     <span>Offer / Buy Price</span>
-                    <input type="number" id="calcPrice" value="432" min="0" step="any" oninput="calculateGain()">
+                    <input type="number" id="calcPrice" value="432" min="0" step="any">
                 </label>
                 <label class="field">
                     <span>Est. GMP / Gain per Share</span>
-                    <input type="number" id="calcGmp" value="113" step="any" oninput="calculateGain()">
+                    <input type="number" id="calcGmp" value="113" step="any">
                 </label>
                 <label class="field">
                     <span>Lot Size / Shares</span>
-                    <input type="number" id="calcQty" value="34" min="0" step="1" oninput="calculateGain()">
+                    <input type="number" id="calcQty" value="34" min="0" step="1">
                 </label>
                 <div class="calc-out">
                     <span class="stat-label ok">Est. Listing &amp; Profit</span>
@@ -278,9 +278,9 @@
         </section>
     </main>
 
-    <div id="detailModal" class="modal-bg" onclick="if(event.target===this) closeModal()">
+    <div id="detailModal" class="modal-bg">
         <div class="modal-card">
-            <button type="button" class="close-btn" onclick="closeModal()">✕</button>
+            <button type="button" id="closeModalBtn" class="close-btn">✕</button>
             <div id="modalContent"></div>
         </div>
     </div>
@@ -291,32 +291,155 @@
     </footer>
 
     <script>
-        const SUPABASE_URL = "https://rfjyvrreuqnlyfsjhftp.supabase.co"/, "");
-        const SUPABASE_ANON_KEY = "sb_publishable_dr_Lbfyz9zw5DR1QONRAgQ_Fz2dts-b";
+        const RAW_SUPABASE_URL = "https://rfjyvrreuqnlyfsjhftp.supabase.co".trim();
+        const SUPABASE_URL = RAW_SUPABASE_URL.endsWith("/")
+            ? RAW_SUPABASE_URL.slice(0, -1)
+            : RAW_SUPABASE_URL;
+        const SUPABASE_ANON_KEY = "sb_publishable_dr_Lbfyz9zw5DR1QONRAgQ_Fz2dts-b".trim();
 
         let marketData = [];
         let newsData = [];
         let currentMarket = "ALL";
         let currentType = "ALL";
-        let watchlist = JSON.parse(localStorage.getItem("gsr_watchlist") || "[]");
+        let watchlist = [];
         let showWatchlistOnly = false;
 
+        try {
+            const saved = JSON.parse(localStorage.getItem("gsr_watchlist") || "[]");
+            if (Array.isArray(saved)) watchlist = saved;
+        } catch (e) {
+            watchlist = [];
+        }
+
         function esc(value) {
-            return String(value ?? "")
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#39;");
+            return String(value == null ? "" : value)
+                .replaceAll("&", "&amp;")
+                .replaceAll("<", "&lt;")
+                .replaceAll(">", "&gt;")
+                .replaceAll('"', "&quot;")
+                .replaceAll("'", "&#39;");
         }
 
         function safeUrl(url) {
             try {
                 const parsed = new URL(url);
                 return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "#";
-            } catch {
+            } catch (e) {
                 return "#";
             }
+        }
+
+        function calculateGain() {
+            const p = parseFloat(document.getElementById("calcPrice").value) || 0;
+            const g = parseFloat(document.getElementById("calcGmp").value) || 0;
+            const q = parseFloat(document.getElementById("calcQty").value) || 0;
+            const pct = p > 0 ? ((g / p) * 100).toFixed(1) : "0.0";
+            const total = g * q;
+            const gSign = g >= 0 ? "+" : "";
+            const tSign = total >= 0 ? "+" : "";
+            document.getElementById("calcResult").textContent =
+                (p + g) + " (" + gSign + pct + "%) • " + tSign + total.toLocaleString();
+        }
+
+        function renderCards() {
+            const grid = document.getElementById("radarGrid");
+            const query = document.getElementById("searchInput").value.trim().toLowerCase();
+            const filtered = marketData.filter(function (item) {
+                const mMatch = currentMarket === "ALL" || item.market === currentMarket;
+                const tMatch = currentType === "ALL" || item.asset_type === currentType;
+                const wMatch = !showWatchlistOnly || watchlist.includes(item.id);
+                const sMatch =
+                    String(item.name || "").toLowerCase().includes(query) ||
+                    String(item.symbol || "").toLowerCase().includes(query) ||
+                    String(item.exchange || "").toLowerCase().includes(query) ||
+                    String(item.market || "").toLowerCase().includes(query);
+                return mMatch && tMatch && wMatch && sMatch;
+            });
+
+            document.getElementById("visibleCount").textContent =
+                filtered.length + (filtered.length === 1 ? " Item" : " Items");
+
+            if (!filtered.length) {
+                grid.innerHTML =
+                    '<div class="card" style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:13px;">No matching entries found for this filter yet.</div>';
+                return;
+            }
+
+            grid.innerHTML = filtered.map(function (item) {
+                const starred = watchlist.includes(item.id);
+                const priceText = item.price_band && item.price_band !== "TBA"
+                    ? esc(item.currency || "$") + esc(item.price_band)
+                    : "TBA";
+                return (
+                    '<article class="card item-card" data-id="' + esc(item.id) + '">' +
+                        '<div class="item-top">' +
+                            '<div style="min-width:0;">' +
+                                '<div class="meta">' + esc(item.market) + ' • ' + esc(item.exchange) + ' • ' + esc(item.asset_type) + '</div>' +
+                                '<h3 class="item-title">' + esc(item.name) + '</h3>' +
+                            '</div>' +
+                            '<button type="button" class="star-btn ' + (starred ? "starred" : "") + '" data-star-id="' + esc(item.id) + '">' +
+                                (starred ? "★" : "☆") +
+                            '</button>' +
+                        '</div>' +
+                        '<div class="price-box">' +
+                            '<div>' +
+                                '<span>' + (item.asset_type === "IPO" ? "Offer Price" : "Last Price") + '</span>' +
+                                '<strong>' + priceText + '</strong>' +
+                            '</div>' +
+                            '<div>' +
+                                '<span>' + (item.asset_type === "IPO" ? "Status" : "Daily Move") + '</span>' +
+                                '<strong class="ok">' + esc(item.est_listing || "TRACKING") + '</strong>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="item-foot">' +
+                            '<span>' + esc(item.event_date || item.source_name) + '</span>' +
+                            '<strong class="ok">Details &amp; Docs →</strong>' +
+                        '</div>' +
+                    '</article>'
+                );
+            }).join("");
+        }
+
+        function renderNews() {
+            const grid = document.getElementById("newsGrid");
+            document.getElementById("newsCount").textContent =
+                newsData.length + (newsData.length === 1 ? " Story" : " Stories");
+
+            if (!newsData.length) {
+                grid.innerHTML =
+                    '<div class="card" style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:13px;">Run GitHub Actions sync to load Marketaux headlines.</div>';
+                return;
+            }
+
+            grid.innerHTML = newsData.map(function (n) {
+                return (
+                    '<a class="card item-card" href="' + safeUrl(n.url) + '" target="_blank" rel="noopener noreferrer">' +
+                        '<div class="meta warn">' + esc(n.source) + '</div>' +
+                        '<h3 class="item-title">' + esc(n.title) + '</h3>' +
+                        '<p style="margin:0;font-size:12px;color:#94a3b8;">' + esc(n.summary || "") + '</p>' +
+                        '<div class="item-foot"><span>Verified source</span><strong class="ok">Read →</strong></div>' +
+                    '</a>'
+                );
+            }).join("");
+        }
+
+        function openDetails(id) {
+            const item = marketData.find(function (x) { return String(x.id) === String(id); });
+            if (!item) return;
+            document.getElementById("modalContent").innerHTML =
+                '<div class="meta ok">' + esc(item.market) + ' • ' + esc(item.exchange) + ' • ' + esc(item.asset_type) + '</div>' +
+                '<h2 style="margin:4px 0 6px;font-size:20px;">' + esc(item.name) + ' (' + esc(item.symbol) + ')</h2>' +
+                '<p style="margin:0 0 14px;font-size:12px;color:#94a3b8;">Source: ' + esc(item.source_name) + ' • ' + esc(item.event_date || "") + '</p>' +
+                '<div class="price-box">' +
+                    '<div><span>Price / Band</span><strong>' + esc(item.currency || "$") + esc(item.price_band || "TBA") + '</strong></div>' +
+                    '<div><span>Status / Move</span><strong class="ok">' + esc(item.est_listing || "TRACKING") + '</strong></div>' +
+                '</div>' +
+                '<a class="doc-btn" href="' + safeUrl(item.doc_url) + '" target="_blank" rel="noopener noreferrer">Open Official Regulator Filing →</a>';
+            document.getElementById("detailModal").classList.add("open");
+        }
+
+        function closeModal() {
+            document.getElementById("detailModal").classList.remove("open");
         }
 
         async function loadLiveData() {
@@ -333,20 +456,21 @@
                     apikey: SUPABASE_ANON_KEY,
                     Authorization: "Bearer " + SUPABASE_ANON_KEY,
                 };
-                const [itemsRes, newsRes] = await Promise.all([
-                    fetch(SUPABASE_URL + "/rest/v1/radar_items?select=*&order=updated_at.desc&limit=80", { headers }),
-                    fetch(SUPABASE_URL + "/rest/v1/radar_news?select=*&order=published_at.desc&limit=9", { headers }),
+                const results = await Promise.all([
+                    fetch(SUPABASE_URL + "/rest/v1/radar_items?select=*&order=updated_at.desc&limit=80", { headers: headers }),
+                    fetch(SUPABASE_URL + "/rest/v1/radar_news?select=*&order=published_at.desc&limit=9", { headers: headers }),
                 ]);
-                if (!itemsRes.ok) throw new Error("HTTP " + itemsRes.status);
-                marketData = await itemsRes.json();
-                newsData = newsRes.ok ? await newsRes.json() : [];
+                if (!results[0].ok) throw new Error("HTTP " + results[0].status);
+                marketData = await results[0].json();
+                newsData = results[1].ok ? await results[1].json() : [];
                 statusEl.textContent = "Live Connected";
                 statusEl.className = "stat-val ok";
                 if (marketData.length > 0 && marketData[0].updated_at) {
                     const dt = new Date(marketData[0].updated_at);
-                    document.getElementById("lastSync").textContent = dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+                    document.getElementById("lastSync").textContent =
+                        dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
                 }
-            } catch {
+            } catch (e) {
                 statusEl.textContent = "Sync Error";
                 statusEl.className = "stat-val err";
             }
@@ -354,134 +478,66 @@
             renderNews();
         }
 
-        function toggleWatch(id, event) {
-            event.stopPropagation();
-            watchlist = watchlist.includes(id) ? watchlist.filter(x => x !== id) : [...watchlist, id];
-            localStorage.setItem("gsr_watchlist", JSON.stringify(watchlist));
-            document.getElementById("watchCount").textContent = watchlist.length;
-            renderCards();
-        }
-
-        function toggleWatchlistOnly() {
-            showWatchlistOnly = !showWatchlistOnly;
-            document.getElementById("watchlistBtn").classList.toggle("active", showWatchlistOnly);
-            renderCards();
-        }
-
-        function renderCards() {
-            const grid = document.getElementById("radarGrid");
-            const query = document.getElementById("searchInput").value.trim().toLowerCase();
-            const filtered = marketData.filter(item => {
-                const mMatch = currentMarket === "ALL" || item.market === currentMarket;
-                const tMatch = currentType === "ALL" || item.asset_type === currentType;
-                const wMatch = !showWatchlistOnly || watchlist.includes(item.id);
-                const sMatch =
-                    String(item.name || "").toLowerCase().includes(query) ||
-                    String(item.symbol || "").toLowerCase().includes(query) ||
-                    String(item.exchange || "").toLowerCase().includes(query) ||
-                    String(item.market || "").toLowerCase().includes(query);
-                return mMatch && tMatch && wMatch && sMatch;
+        document.querySelectorAll(".m-pill").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                currentMarket = btn.getAttribute("data-market");
+                document.querySelectorAll(".m-pill").forEach(function (el) {
+                    el.classList.remove("active");
+                });
+                btn.classList.add("active");
+                renderCards();
             });
+        });
 
-            document.getElementById("visibleCount").textContent = filtered.length + (filtered.length === 1 ? " Item" : " Items");
-            if (!filtered.length) {
-                grid.innerHTML = '<div class="card" style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:13px;">No matching entries found for this filter yet.</div>';
+        document.querySelectorAll(".t-pill").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                currentType = btn.getAttribute("data-type");
+                document.querySelectorAll(".t-pill").forEach(function (el) {
+                    el.classList.remove("active");
+                });
+                btn.classList.add("active");
+                renderCards();
+            });
+        });
+
+        document.getElementById("watchlistBtn").addEventListener("click", function () {
+            showWatchlistOnly = !showWatchlistOnly;
+            this.classList.toggle("active", showWatchlistOnly);
+            renderCards();
+        });
+
+        document.getElementById("searchInput").addEventListener("input", renderCards);
+        document.getElementById("calcPrice").addEventListener("input", calculateGain);
+        document.getElementById("calcGmp").addEventListener("input", calculateGain);
+        document.getElementById("calcQty").addEventListener("input", calculateGain);
+        document.getElementById("closeModalBtn").addEventListener("click", closeModal);
+        document.getElementById("detailModal").addEventListener("click", function (e) {
+            if (e.target === this) closeModal();
+        });
+
+        document.getElementById("radarGrid").addEventListener("click", function (e) {
+            const starBtn = e.target.closest("[data-star-id]");
+            if (starBtn) {
+                e.stopPropagation();
+                const rawId = starBtn.getAttribute("data-star-id");
+                const found = marketData.find(function (x) { return String(x.id) === String(rawId); });
+                const key = found ? found.id : rawId;
+                watchlist = watchlist.includes(key)
+                    ? watchlist.filter(function (x) { return x !== key; })
+                    : watchlist.concat([key]);
+                try { localStorage.setItem("gsr_watchlist", JSON.stringify(watchlist)); } catch (err) {}
+                document.getElementById("watchCount").textContent = watchlist.length;
+                renderCards();
                 return;
             }
-            grid.innerHTML = filtered.map(item => {
-                const starred = watchlist.includes(item.id);
-                const priceText = item.price_band && item.price_band !== "TBA"
-                    ? esc(item.currency || "$") + esc(item.price_band)
-                    : "TBA";
-                return `
-                    <article class="card item-card" onclick="openDetails(${item.id})">
-                        <div class="item-top">
-                            <div style="min-width:0;">
-                                <div class="meta">${esc(item.market)} • ${esc(item.exchange)} • ${esc(item.asset_type)}</div>
-                                <h3 class="item-title">${esc(item.name)}</h3>
-                            </div>
-                            <button type="button" class="star-btn ${starred ? "starred" : ""}" onclick="toggleWatch(${item.id}, event)">${starred ? "★" : "☆"}</button>
-                        </div>
-                        <div class="price-box">
-                            <div>
-                                <span>${item.asset_type === "IPO" ? "Offer Price" : "Last Price"}</span>
-                                <strong>${priceText}</strong>
-                            </div>
-                            <div>
-                                <span>${item.asset_type === "IPO" ? "Status" : "Daily Move"}</span>
-                                <strong class="ok">${esc(item.est_listing || "TRACKING")}</strong>
-                            </div>
-                        </div>
-                        <div class="item-foot">
-                            <span>${esc(item.event_date || item.source_name)}</span>
-                            <strong class="ok">Details &amp; Docs →</strong>
-                        </div>
-                    </article>
-                `;
-            }).join("");
-        }
-
-        function renderNews() {
-            const grid = document.getElementById("newsGrid");
-            document.getElementById("newsCount").textContent = newsData.length + (newsData.length === 1 ? " Story" : " Stories");
-            if (!newsData.length) {
-                grid.innerHTML = '<div class="card" style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:13px;">Run GitHub Actions sync to load Marketaux headlines.</div>';
-                return;
+            const card = e.target.closest("[data-id]");
+            if (card) {
+                openDetails(card.getAttribute("data-id"));
             }
-            grid.innerHTML = newsData.map(n => `
-                <a class="card item-card" href="${safeUrl(n.url)}" target="_blank" rel="noopener noreferrer">
-                    <div class="meta warn">${esc(n.source)}</div>
-                    <h3 class="item-title">${esc(n.title)}</h3>
-                    <p style="margin:0;font-size:12px;color:#94a3b8;">${esc(n.summary || "")}</p>
-                    <div class="item-foot"><span>Verified source</span><strong class="ok">Read →</strong></div>
-                </a>
-            `).join("");
-        }
-
-        function setMarket(m, btn) {
-            currentMarket = m;
-            document.querySelectorAll(".m-pill").forEach(el => el.classList.remove("active"));
-            btn.classList.add("active");
-            renderCards();
-        }
-
-        function setType(t, btn) {
-            currentType = t;
-            document.querySelectorAll(".t-pill").forEach(el => el.classList.remove("active"));
-            btn.classList.add("active");
-            renderCards();
-        }
-
-        function calculateGain() {
-            const p = parseFloat(document.getElementById("calcPrice").value) || 0;
-            const g = parseFloat(document.getElementById("calcGmp").value) || 0;
-            const q = parseFloat(document.getElementById("calcQty").value) || 0;
-            const pct = p > 0 ? ((g / p) * 100).toFixed(1) : "0.0";
-            const total = g * q;
-            document.getElementById("calcResult").textContent = `${p + g} (${g >= 0 ? "+" : ""}${pct}%) • ${total >= 0 ? "+" : ""}${total.toLocaleString()}`;
-        }
-
-        function openDetails(id) {
-            const item = marketData.find(x => x.id === id);
-            if (!item) return;
-            document.getElementById("modalContent").innerHTML = `
-                <div class="meta ok">${esc(item.market)} • ${esc(item.exchange)} • ${esc(item.asset_type)}</div>
-                <h2 style="margin:4px 0 6px;font-size:20px;">${esc(item.name)} (${esc(item.symbol)})</h2>
-                <p style="margin:0 0 14px;font-size:12px;color:#94a3b8;">Source: ${esc(item.source_name)} • ${esc(item.event_date || "")}</p>
-                <div class="price-box">
-                    <div><span>Price / Band</span><strong>${esc(item.currency || "$")}${esc(item.price_band || "TBA")}</strong></div>
-                    <div><span>Status / Move</span><strong class="ok">${esc(item.est_listing || "TRACKING")}</strong></div>
-                </div>
-                <a class="doc-btn" href="${safeUrl(item.doc_url)}" target="_blank" rel="noopener noreferrer">Open Official Regulator Filing →</a>
-            `;
-            document.getElementById("detailModal").classList.add("open");
-        }
-
-        function closeModal() {
-            document.getElementById("detailModal").classList.remove("open");
-        }
+        });
 
         document.getElementById("watchCount").textContent = watchlist.length;
+        calculateGain();
         loadLiveData();
     </script>
 </body>
