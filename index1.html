@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>GlobalStockRadar | Global IPO &amp; Stock Intelligence</title>
+    <script src="https://tailwindcss.com"></script>
+    <link href="https://cloudflare.com" rel="stylesheet">
+    <link href="https://googleapis.com" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            overflow-x: hidden;
+            background-color: #060913;
+            color: #f8fafc;
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            background-image:
+                radial-gradient(circle at 12% 12%, rgba(16, 185, 129, 0.11), transparent 36%),
+                radial-gradient(circle at 88% 22%, rgba(59, 130, 246, 0.10), transparent 38%);
+        }
+        .num { font-variant-numeric: tabular-nums; }
+        .card-surface {
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        @media (hover: hover) {
+            .card-surface:hover {
+                transform: translateY(-3px);
+                border-color: rgba(16, 185, 129, 0.5);
+                box-shadow: 0 16px 34px -14px rgba(16, 185, 129, 0.22);
+            }
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .ticker-wrap { overflow: hidden; white-space: nowrap; width: 100%; }
+        .ticker-move { display: inline-flex; gap: 2.25rem; padding-inline: 1rem; animation: ticker 28s linear infinite; }
+        .ticker-move:hover { animation-play-state: paused; }
+        @keyframes ticker {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <div class="bg-slate-950/95 border-b border-slate-800/80 py-2 text-[11px] sm:text-xs font-medium ticker-wrap">
+        <div class="ticker-move items-center">
+            <span class="text-amber-300"><i class="fa-solid fa-flask mr-1.5"></i>DEMO UI PREVIEW — Sample figures for layout testing</span>
+            <span class="text-slate-300">USA (NASDAQ / NYSE)</span>
+            <span class="text-emerald-400">India (NSE / BSE)</span>
+            <span class="text-sky-300">Europe (XETRA / LSE)</span>
+            <span class="text-slate-400">Verify all figures against SEC, SEBI &amp; Exchange filings</span>
+            <span class="text-amber-300"><i class="fa-solid fa-flask mr-1.5"></i>DEMO UI PREVIEW — Sample figures for layout testing</span>
+            <span class="text-slate-300">USA (NASDAQ / NYSE)</span>
+            <span class="text-emerald-400">India (NSE / BSE)</span>
+            <span class="text-sky-300">Europe (XETRA / LSE)</span>
+        </div>
+    </div>
+
+    <header class="sticky top-0 z-40 bg-[#060913]/92 backdrop-blur-lg border-b border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+            <div class="grid grid-cols-[1fr_auto] md:grid-cols-[auto_minmax(260px,440px)_auto] items-center gap-3">
+                <a href="#top" class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 flex items-center justify-center text-slate-950 font-extrabold text-base shadow-lg shadow-emerald-500/20">
+                        <i class="fa-solid fa-satellite-dish"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">GlobalStock<span class="text-emerald-400">Radar</span></h1>
+                        <p class="text-[11px] text-slate-400 truncate">Global IPO &amp; Listed Stock Tracker</p>
+                    </div>
+                </a>
+
+                <button onclick="toggleWatchlistOnly()" id="watchlistBtn" type="button"
+                    class="md:order-3 min-h-[42px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-xs font-semibold text-slate-100 inline-flex items-center gap-2 whitespace-nowrap transition">
+                    <i class="fa-solid fa-star text-amber-400"></i>
+                    <span class="hidden sm:inline">Watchlist</span>
+                    <span class="num px-1.5 py-0.5 rounded-md bg-slate-800 text-amber-300 text-[11px] font-bold" id="watchCount">0</span>
+                </button>
+
+                <div class="col-span-2 md:col-span-1 md:order-2 relative w-full">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none"></i>
+                    <input type="search" id="searchInput" oninput="renderCards()" placeholder="Search company, ticker, or market..."
+                        class="w-full min-h-[42px] bg-slate-900/95 border border-slate-700/80 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none rounded-xl pl-10 pr-4 text-sm text-white placeholder-slate-500 transition">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main id="top" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-grow w-full space-y-6 sm:space-y-8">
+
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="card-surface rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 shrink-0 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center"><i class="fa-solid fa-globe"></i></div>
+                <div class="min-w-0">
+                    <p class="text-[11px] text-slate-400 truncate">Markets Covered</p>
+                    <p class="text-sm sm:text-base font-bold text-white num truncate">3 Regions</p>
+                </div>
+            </div>
+            <div class="card-surface rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 shrink-0 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center"><i class="fa-solid fa-layer-group"></i></div>
+                <div class="min-w-0">
+                    <p class="text-[11px] text-slate-400 truncate">Visible Entries</p>
+                    <p class="text-sm sm:text-base font-bold text-white num truncate" id="visibleCount">5 Items</p>
+                </div>
+            </div>
+            <div class="card-surface rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 shrink-0 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center"><i class="fa-solid fa-file-shield"></i></div>
+                <div class="min-w-0">
+                    <p class="text-[11px] text-slate-400 truncate">Official Sources</p>
+                    <p class="text-sm sm:text-base font-bold text-white truncate">SEC • SEBI • ESMA</p>
+                </div>
+            </div>
+            <div class="card-surface rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 shrink-0 rounded-xl bg-violet-500/15 text-violet-400 flex items-center justify-center"><i class="fa-solid fa-mobile-screen-button"></i></div>
+                <div class="min-w-0">
+                    <p class="text-[11px] text-slate-400 truncate">Data Mode</p>
+                    <p class="text-sm sm:text-base font-bold text-amber-300 truncate">Sample Preview</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+                <button type="button" onclick="setMarket('ALL', this)" class="m-pill shrink-0 min-h-[40px] bg-emerald-500 text-slate-950 font-bold px-4 rounded-xl text-xs whitespace-nowrap transition">All World</button>
+                <button type="button" onclick="setMarket('USA', this)" class="m-pill shrink-0 min-h-[40px] bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 px-4 rounded-xl text-xs font-semibold whitespace-nowrap transition">USA</button>
+                <button type="button" onclick="setMarket('INDIA', this)" class="m-pill shrink-0 min-h-[40px] bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 px-4 rounded-xl text-xs font-semibold whitespace-nowrap transition">India</button>
+                <button type="button" onclick="setMarket('EUROPE', this)" class="m-pill shrink-0 min-h-[40px] bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 px-4 rounded-xl text-xs font-semibold whitespace-nowrap transition">Europe</button>
+            </div>
+
+            <div class="grid grid-cols-3 sm:inline-flex bg-slate-900/95 p-1 rounded-xl border border-slate-800 gap-1 w-full sm:w-auto">
+                <button type="button" onclick="setType('ALL', this)" class="t-pill min-h-[36px] bg-slate-800 text-white px-3.5 rounded-lg text-xs font-semibold whitespace-nowrap transition">All</button>
+                <button type="button" onclick="setType('IPO', this)" class="t-pill min-h-[36px] text-slate-400 hover:text-white px-3.5 rounded-lg text-xs font-semibold whitespace-nowrap transition">IPOs</button>
+                <button type="button" onclick="setType('STOCK', this)" class="t-pill min-h-[36px] text-slate-400 hover:text-white px-3.5 rounded-lg text-xs font-semibold whitespace-nowrap transition">Listed</button>
+            </div>
+        </section>
+
+        <section id="radarGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 items-stretch"></section>
+
+        <section class="card-surface p-4 sm:p-6 rounded-2xl">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-4">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white"><i class="fa-solid fa-calculator text-emerald-400 mr-2"></i>Listing &amp; Profit Estimator</h2>
+                    <p class="text-xs text-slate-400">Works across any currency ($, ₹, €, £)</p>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 items-stretch">
+                <label class="block bg-slate-950/90 p-3.5 rounded-xl border border-slate-800 focus-within:border-emerald-400/70 transition">
+                    <span class="block text-[11px] font-medium text-slate-400 mb-1">Offer / Buy Price</span>
+                    <input type="number" id="calcPrice" value="432" min="0" step="any" oninput="calculateGain()" class="w-full bg-transparent text-lg font-bold text-white num focus:outline-none">
+                </label>
+                <label class="block bg-slate-950/90 p-3.5 rounded-xl border border-slate-800 focus-within:border-emerald-400/70 transition">
+                    <span class="block text-[11px] font-medium text-slate-400 mb-1">Est. GMP / Gain per Share</span>
+                    <input type="number" id="calcGmp" value="113" step="any" oninput="calculateGain()" class="w-full bg-transparent text-lg font-bold text-emerald-400 num focus:outline-none">
+                </label>
+                <label class="block bg-slate-950/90 p-3.5 rounded-xl border border-slate-800 focus-within:border-emerald-400/70 transition">
+                    <span class="block text-[11px] font-medium text-slate-400 mb-1">Lot Size / Shares</span>
+                    <input type="number" id="calcQty" value="34" min="0" step="1" oninput="calculateGain()" class="w-full bg-transparent text-lg font-bold text-white num focus:outline-none">
+                </label>
+                <div class="bg-gradient-to-br from-emerald-500/20 to-cyan-500/15 p-3.5 rounded-xl border border-emerald-500/40 flex flex-col justify-center">
+                    <span class="text-[11px] font-medium text-emerald-300">Est. Listing &amp; Profit</span>
+                    <div class="text-base sm:text-lg font-extrabold text-white num mt-0.5 break-words" id="calcResult">545 (+26.2%) • +3,842</div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <div id="detailModal" onclick="if(event.target === this) closeModal()" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-end sm:items-center justify-center z-50 p-0 sm:p-4">
+        <div class="bg-slate-900 border-t sm:border border-slate-700 w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 relative max-h-[88vh] overflow-y-auto">
+            <button type="button" onclick="closeModal()" aria-label="Close modal" class="sticky top-0 ml-auto mb-2 w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div id="modalContent"></div>
+        </div>
+    </div>
+
+    <footer class="border-t border-slate-800/90 bg-slate-950 py-6 px-4 sm:px-6 text-center text-xs text-slate-500">
+        <p class="text-slate-300 font-semibold mb-1.5">GlobalStockRadar &copy; 2026–2027</p>
+        <p class="max-w-2xl mx-auto leading-relaxed">Disclaimer: Sample entries displayed above are placeholder UI records for layout testing only. Information on this site is strictly educational and not registered investment advice.</p>
+    </footer>
+
+    <script>
+        const marketData = [
+            {
+                id: 1,
+                name: "Sample US AI IPO",
+                ticker: "DEMO-US",
+                market: "USA",
+                exchange: "NASDAQ",
+                type: "IPO",
+                currency: "$",
+                priceBand: "24 - 26",
+                estListing: "34.50",
+                gainPct: "+32.7%",
+                confidence: 88,
+                verdict: "APPLY",
+                pros: ["Sample metric: strong revenue growth", "Sample metric: institutional demand"],
+                risks: ["Sample risk: high R&D spend", "Verify actual SEC Form S-1 before investing"],
+                docName: "SEC EDGAR Filings",
+                docUrl: "https://sec.gov",
+                news: "Sample preview card — connect Finnhub & Marketaux in the next milestone.",
+                dates: "Template • IPO"
+            },
+            {
+                id: 2,
+                name: "Sample India Energy IPO",
+                ticker: "DEMO-IN",
+                market: "INDIA",
+                exchange: "NSE / BSE",
+                type: "IPO",
+                currency: "₹",
+                priceBand: "410 - 432",
+                estListing: "545",
+                gainPct: "+26.1%",
+                confidence: 84,
+                verdict: "APPLY",
+                pros: ["Sample metric: order book visibility", "Sample metric: peer P/E comparison"],
+                risks: ["Sample risk: working capital cycle", "GMP is unofficial market estimate"],
+                docName: "SEBI Filings Portal",
+                docUrl: "https://sebi.gov.in",
+                news: "Sample preview card — verify against official DRHP / RHP.",
+                dates: "Template • IPO"
+            },
+            {
+                id: 3,
+                name: "Sample EU MedTech IPO",
+                ticker: "DEMO-EU",
+                market: "EUROPE",
+                exchange: "XETRA",
+                type: "IPO",
+                currency: "€",
+                priceBand: "48 - 52",
+                estListing: "50.50",
+                gainPct: "-2.8%",
+                confidence: 32,
+                verdict: "AVOID",
+                pros: ["Sample metric: multi-country distribution"],
+                risks: ["Sample risk: elevated leverage", "Sample risk: margin pressure"],
+                docName: "ESMA Registers",
+                docUrl: "https://europa.eu",
+                news: "Sample preview card showing cautious/avoid layout.",
+                dates: "Template • IPO"
+            },
+            {
+                id: 4,
+                name: "Sample US Listed Equity",
+                ticker: "DEMO-EQ1",
+                market: "USA",
+                exchange: "NASDAQ",
+                type: "STOCK",
+                currency: "$",
+                priceBand: "138.40",
+                estListing: "165.00",
+                gainPct: "+19.2%",
+                confidence: 90,
+                verdict: "BUY / HOLD",
+                pros: ["Sample metric: strong free cash flow", "Sample metric: category leadership"],
+                risks: ["Sample risk: valuation sensitivity", "Sample risk: regulatory changes"],
+                docName: "SEC 10-K / 10-Q Search",
+                docUrl: "https://sec.gov",
+                news: "Listed equity layout preview for quarterly result tracking.",
+                dates: "Template • Listed"
+            },
+            {
+                id: 5,
+                name: "Sample India Listed Equity",
+                ticker: "DEMO-EQ2",
+                market: "INDIA",
+                exchange: "NSE",
+                type: "STOCK",
+                currency: "₹",
+                priceBand: "1,045",
+                estListing: "1,220",
+                gainPct: "+16.7%",
+                confidence: 79,
+                verdict: "BUY / HOLD",
+                pros: ["Sample metric: low debt profile", "Sample metric: global client base"],
+                risks: ["Sample risk: client concentration", "Sample risk: currency swings"],
+                docName: "NSE India Filings",
+                docUrl: "https://nseindia.com",
+                news: "Post-IPO listed stock tracker layout preview.",
+                dates: "Template • Listed"
+            }
+        ];
+
+        let currentMarket = 'ALL';
+        let currentType = 'ALL';
+        let watchlist = JSON.parse(localStorage.getItem('gsr_watchlist') || '[]');
+        let showWatchlistOnly = false;
+
+        function toggleWatch(id, event) {
+            event.stopPropagation();
+            watchlist = watchlist.includes(id) ? watchlist.filter(x => x !== id) : [...watchlist, id];
+            localStorage.setItem('gsr_watchlist', JSON.stringify(watchlist));
+            updateWatchCount();
+            renderCards();
+        }
+
+        function updateWatchCount() {
+            document.getElementById('watchCount').innerText = watchlist.length;
+        }
+
+        function toggleWatchlistOnly() {
+            showWatchlistOnly = !showWatchlistOnly;
+            const btn = document.getElementById('watchlistBtn');
+            btn.classList.toggle('border-amber-400', showWatchlistOnly);
+            btn.classList.toggle('bg-amber-500/10', showWatchlistOnly);
+            renderCards();
+        }
+
+        function renderCards() {
+            const grid = document.getElementById('radarGrid');
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            grid.innerHTML = '';
+
+            const filtered = marketData.filter(item => {
+                const mMatch = currentMarket === 'ALL' || item.market === currentMarket;
+                const tMatch = currentType === 'ALL' || item.type === currentType;
+                const wMatch = !showWatchlistOnly || watchlist.includes(item.id);
+                const sMatch = item.name.toLowerCase().includes(query) || item.ticker.toLowerCase().includes(query) || item.market.toLowerCase().includes(query);
+                return mMatch && tMatch && wMatch && sMatch;
+            });
+
+            document.getElementById('visibleCount').innerText = `${filtered.length} ${filtered.length === 1 ? 'Item' : 'Items'}`;
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full card-surface rounded-2xl text-center py-12 px-4 text-slate-400 text-sm">No matching entries found. Clear search or switch filter tabs.</div>`;
+                return;
+            }
+
+            filtered.forEach(item => {
+                const isPos = item.verdict.includes('APPLY') || item.verdict.includes('BUY');
+                const badgeClass = isPos ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' : 'bg-rose-500/15 text-rose-300 border-rose-500/35';
+                const barColor = isPos ? 'bg-emerald-400' : 'bg-rose-500';
+                const isStarred = watchlist.includes(item.id);
+
+                grid.innerHTML += `
+                    <article onclick="openDetails(${item.id})" class="card-surface rounded-2xl p-4 sm:p-5 cursor-pointer flex flex-col h-full min-w-0">
+                        <div class="flex justify-between items-start gap-2.5 mb-3">
+                            <div class="min-w-0">
+                                <span class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wide truncate">${item.market} • ${item.exchange} • ${item.type}</span>
+                                <h3 class="text-base font-bold text-white mt-0.5 leading-snug break-words">${item.name}</h3>
+                            </div>
+                            <button type="button" onclick="toggleWatch(${item.id}, event)" aria-label="Toggle watchlist"
+                                class="w-9 h-9 shrink-0 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 flex items-center justify-center transition">
+                                <i class="fa-${isStarred ? 'solid text-amber-400' : 'regular text-slate-500'} fa-star text-xs"></i>
+                            </button>
+                        </div>
+
+                        <div class="mb-4">
+                            <div class="flex justify-between items-center gap-2 text-xs mb-1.5">
+                                <span class="font-bold px-2.5 py-0.5 rounded-md border ${badgeClass} whitespace-nowrap">${item.verdict}</span>
+                                <span class="text-slate-400 num whitespace-nowrap">Score: <b class="text-white">${item.confidence}%</b></span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                <div class="${barColor} h-full rounded-full" style="width: ${item.confidence}%"></div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5 bg-slate-950/90 p-3 rounded-xl border border-slate-800/90 mb-3">
+                            <div class="min-w-0">
+                                <span class="text-[11px] text-slate-400 block truncate">${item.type === 'IPO' ? 'Price Band' : 'Price'}</span>
+                                <span class="text-sm font-bold text-white num break-words">${item.currency}${item.priceBand}</span>
+                            </div>
+                            <div class="min-w-0">
+                                <span class="text-[11px] text-slate-400 block truncate">${item.type === 'IPO' ? 'Est. Listing' : 'Reference'}</span>
+                                <span class="text-sm font-extrabold num break-words ${isPos ? 'text-emerald-400' : 'text-rose-400'}">${item.currency}${item.estListing} (${item.gainPct})</span>
+                            </div>
+                        </div>
+
+                        <p class="text-xs text-slate-300 leading-relaxed mb-4 bg-slate-900/65 p-3 rounded-xl border border-slate-800/60 flex-grow">${item.news}</p>
+
+                        <div class="mt-auto pt-3 border-t border-slate-800/90 flex justify-between items-center gap-2 text-xs">
+                            <span class="text-slate-400 truncate">${item.dates}</span>
+                            <span class="text-emerald-400 font-bold whitespace-nowrap">Details &amp; Docs <i class="fa-solid fa-chevron-right text-[10px] ml-0.5"></i></span>
+                        </div>
+                    </article>
+                `;
+            });
+        }
+
+        function setMarket(m, btn) {
+            currentMarket = m;
+            document.querySelectorAll('.m-pill').forEach(el => {
+                el.className = 'm-pill shrink-0 min-h-[40px] bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 px-4 rounded-xl text-xs font-semibold whitespace-nowrap transition';
+            });
+            btn.className = 'm-pill shrink-0 min-h-[40px] bg-emerald-500 text-slate-950 font-bold px-4 rounded-xl text-xs whitespace-nowrap transition';
+            renderCards();
+        }
+
+        function setType(t, btn) {
+            currentType = t;
+            document.querySelectorAll('.t-pill').forEach(el => {
+                el.className = 't-pill min-h-[36px] text-slate-400 hover:text-white px-3.5 rounded-lg text-xs font-semibold whitespace-nowrap transition';
+            });
+            btn.className = 't-pill min-h-[36px] bg-slate-800 text-white px-3.5 rounded-lg text-xs font-semibold whitespace-nowrap transition';
+            renderCards();
+        }
+
+        function calculateGain() {
+            const price = parseFloat(document.getElementById('calcPrice').value) || 0;
+            const gmp = parseFloat(document.getElementById('calcGmp').value) || 0;
+            const qty = parseFloat(document.getElementById('calcQty').value) || 0;
+            const est = price + gmp;
+            const pct = price > 0 ? ((gmp / price) * 100).toFixed(1) : '0.0';
+            const total = gmp * qty;
+            const sign = total >= 0 ? '+' : '';
+            document.getElementById('calcResult').innerText = `${est} (${gmp >= 0 ? '+' : ''}${pct}%) • ${sign}${total.toLocaleString()}`;
+        }
+
+        function openDetails(id) {
+            const item = marketData.find(x => x.id === id);
+            const modal = document.getElementById('detailModal');
+            document.getElementById('modalContent').innerHTML = `
+                <span class="text-xs font-bold uppercase text-emerald-400">${item.market} • ${item.exchange} • ${item.type}</span>
+                <h2 class="text-xl font-extrabold text-white mt-1 break-words">${item.name} (${item.ticker})</h2>
+                <p class="text-xs text-slate-400 mt-1 mb-4">${item.dates}</p>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+                    <div class="bg-emerald-500/5 border border-emerald-500/25 p-3.5 rounded-xl">
+                        <h4 class="text-xs font-bold text-emerald-400 uppercase mb-2">Strengths</h4>
+                        <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-4">
+                            ${item.pros.map(p => `<li>${p}</li>`).join('')}
+                        </ul>
+                    </div>
+                    <div class="bg-rose-500/5 border border-rose-500/25 p-3.5 rounded-xl">
+                        <h4 class="text-xs font-bold text-rose-400 uppercase mb-2">Risks</h4>
+                        <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-4">
+                            ${item.risks.map(r => `<li>${r}</li>`).join('')}
+                        </ul>
+                    </div>
+                </div>
+
+                <a href="${item.docUrl}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-4 py-3 rounded-xl transition">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i> ${item.docName}
+                </a>
+            `;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('detailModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        updateWatchCount();
+        renderCards();
+    </script>
+</body>
+</html>
