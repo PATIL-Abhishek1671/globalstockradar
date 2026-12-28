@@ -4,195 +4,294 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>GlobalStockRadar | Live Global IPO &amp; Stock Intelligence</title>
-    <script src="https://tailwindcss.com"></script>
-    <link href="https://cloudflare.com" rel="stylesheet">
-    <link href="https://googleapis.com" rel="stylesheet">
     <style>
         *, *::before, *::after { box-sizing: border-box; }
+        :root {
+            --bg: #060913;
+            --surface: #0f172a;
+            --surface-soft: #090e1c;
+            --border: rgba(148, 163, 184, 0.18);
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --accent: #10b981;
+            --accent-soft: rgba(16, 185, 129, 0.14);
+            --amber: #fbbf24;
+            --danger: #f43f5e;
+        }
         html, body {
             margin: 0;
             padding: 0;
             width: 100%;
             overflow-x: hidden;
-            background-color: #060913;
-            color: #f8fafc;
-            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-            background-image:
-                radial-gradient(circle at 12% 12%, rgba(16, 185, 129, 0.11), transparent 36%),
-                radial-gradient(circle at 88% 22%, rgba(59, 130, 246, 0.10), transparent 38%);
+            background:
+                radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.14), transparent 36%),
+                radial-gradient(circle at 88% 20%, rgba(59, 130, 246, 0.12), transparent 38%),
+                var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            line-height: 1.45;
         }
-        .num { font-variant-numeric: tabular-nums; }
-        .card-surface {
-            background: rgba(15, 23, 42, 0.82);
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
-            border: 1px solid rgba(148, 163, 184, 0.14);
-            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        a { color: inherit; text-decoration: none; }
+        button, input { font: inherit; color: inherit; }
+        .wrap { max-width: 1220px; margin: 0 auto; padding: 0 16px; }
+        .topbar {
+            position: sticky; top: 0; z-index: 30;
+            background: rgba(6, 9, 19, 0.92);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 0;
         }
-        @media (hover: hover) {
-            .card-surface:hover {
-                transform: translateY(-3px);
-                border-color: rgba(16, 185, 129, 0.5);
-                box-shadow: 0 16px 34px -14px rgba(16, 185, 129, 0.22);
-            }
+        .nav-grid {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 10px;
+            align-items: center;
         }
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        .ticker-wrap { overflow: hidden; white-space: nowrap; width: 100%; }
-        .ticker-move { display: inline-flex; gap: 2.25rem; padding-inline: 1rem; animation: ticker 28s linear infinite; }
-        .ticker-move:hover { animation-play-state: paused; }
-        @keyframes ticker {
-            0% { transform: translateX(0); }
-            100% { transform: translateX(-50%); }
+        @media (min-width: 760px) {
+            .nav-grid { grid-template-columns: auto minmax(260px, 430px) auto; gap: 16px; }
+            .search-box { grid-column: auto !important; order: 2; }
+            .watch-btn { order: 3; }
+        }
+        .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .logo {
+            width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+            background: linear-gradient(135deg, #34d399, #06b6d4);
+            color: #052e16; font-weight: 900; font-size: 15px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .brand h1 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+        .brand h1 span { color: var(--accent); }
+        .brand p { margin: 0; font-size: 11px; color: var(--muted); }
+        .search-box { grid-column: 1 / -1; }
+        .search-box input {
+            width: 100%; min-height: 42px; padding: 0 14px;
+            border-radius: 12px; border: 1px solid var(--border);
+            background: var(--surface); font-size: 13px; outline: none;
+        }
+        .search-box input:focus { border-color: var(--accent); }
+        .watch-btn {
+            min-height: 42px; padding: 0 14px; border-radius: 12px;
+            background: var(--surface); border: 1px solid var(--border);
+            font-size: 12px; font-weight: 700; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 8px;
+        }
+        .watch-btn.active { border-color: var(--amber); background: rgba(251, 191, 36, 0.12); }
+        .badge-num {
+            background: #1e293b; color: var(--amber); padding: 2px 7px;
+            border-radius: 8px; font-variant-numeric: tabular-nums;
+        }
+        main { padding: 20px 0 36px; display: flex; flex-direction: column; gap: 22px; }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+        @media (min-width: 900px) {
+            .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        }
+        .card {
+            background: rgba(15, 23, 42, 0.86);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 15px;
+        }
+        .stat-label { font-size: 11px; color: var(--muted); margin: 0 0 3px; }
+        .stat-val { font-size: 15px; font-weight: 800; margin: 0; font-variant-numeric: tabular-nums; }
+        .ok { color: var(--accent); }
+        .warn { color: var(--amber); }
+        .err { color: var(--danger); }
+        .filters {
+            display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center;
+        }
+        .pill-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+        .pill {
+            min-height: 38px; padding: 0 14px; border-radius: 11px;
+            background: var(--surface); border: 1px solid var(--border);
+            color: #cbd5e1; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+        }
+        .pill.active { background: var(--accent); color: #052e16; border-color: var(--accent); }
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(1, minmax(0, 1fr));
+            gap: 14px;
+        }
+        @media (min-width: 640px) { .cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (min-width: 1080px) { .cards-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        .item-card {
+            display: flex; flex-direction: column; gap: 12px; cursor: pointer;
+            transition: border-color 0.2s ease, transform 0.2s ease;
+        }
+        .item-card:hover { border-color: rgba(16, 185, 129, 0.55); transform: translateY(-2px); }
+        .item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+        .meta { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+        .item-title { margin: 2px 0 0; font-size: 15px; font-weight: 700; word-break: break-word; }
+        .star-btn {
+            width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+            background: var(--surface-soft); border: 1px solid var(--border);
+            color: var(--muted); cursor: pointer; font-size: 14px;
+        }
+        .star-btn.starred { color: var(--amber); border-color: rgba(251, 191, 36, 0.45); }
+        .price-box {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+            background: var(--surface-soft); border: 1px solid var(--border);
+            border-radius: 12px; padding: 10px 12px;
+        }
+        .price-box span { display: block; font-size: 11px; color: var(--muted); }
+        .price-box strong { display: block; font-size: 14px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+        .item-foot {
+            margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted);
+        }
+        .sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+        .sec-head h2 { margin: 0; font-size: 17px; font-weight: 800; }
+        .sec-head span { font-size: 12px; color: var(--muted); }
+        .calc-grid {
+            display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 12px; margin-top: 12px;
+        }
+        @media (min-width: 640px) { .calc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (min-width: 960px) { .calc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+        .field {
+            display: block; background: var(--surface-soft); border: 1px solid var(--border);
+            border-radius: 12px; padding: 10px 12px;
+        }
+        .field span { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+        .field input {
+            width: 100%; border: 0; background: transparent; outline: none;
+            font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums;
+        }
+        .calc-out {
+            background: var(--accent-soft); border: 1px solid rgba(16, 185, 129, 0.45);
+            border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; justify-content: center;
+        }
+        .modal-bg {
+            position: fixed; inset: 0; background: rgba(0, 0, 0, 0.8);
+            display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+        }
+        .modal-bg.open { display: flex; }
+        .modal-card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 18px; width: 100%; max-width: 560px; padding: 20px; position: relative;
+        }
+        .close-btn {
+            position: absolute; top: 14px; right: 14px; width: 32px; height: 32px;
+            border-radius: 50%; border: 1px solid var(--border); background: #1e293b; cursor: pointer;
+        }
+        .doc-btn {
+            display: inline-block; margin-top: 14px; padding: 10px 16px; border-radius: 12px;
+            background: #2563eb; color: #fff; font-size: 12px; font-weight: 700;
+        }
+        footer {
+            border-top: 1px solid var(--border); background: #03060c;
+            padding: 20px 16px; text-align: center; font-size: 12px; color: var(--muted);
         }
     </style>
 </head>
-<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
-
-    <div class="bg-slate-950/95 border-b border-slate-800/80 py-2 text-[11px] sm:text-xs font-medium ticker-wrap">
-        <div class="ticker-move items-center">
-            <span class="text-emerald-400"><i class="fa-solid fa-bolt mr-1.5"></i>LIVE AUTO-SYNC — Finnhub &amp; Marketaux via Supabase</span>
-            <span class="text-slate-300">USA (NASDAQ / NYSE)</span>
-            <span class="text-emerald-400">India (NSE / BSE)</span>
-            <span class="text-sky-300">Europe (XETRA / LSE)</span>
-            <span class="text-slate-400">Verify all figures against SEC, SEBI &amp; Exchange filings</span>
-            <span class="text-emerald-400"><i class="fa-solid fa-bolt mr-1.5"></i>LIVE AUTO-SYNC — Finnhub &amp; Marketaux via Supabase</span>
-            <span class="text-slate-300">USA (NASDAQ / NYSE)</span>
-            <span class="text-emerald-400">India (NSE / BSE)</span>
-        </div>
-    </div>
-
-    <header class="sticky top-0 z-40 bg-[#060913]/92 backdrop-blur-lg border-b border-slate-800/80">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-            <div class="grid grid-cols-[1fr_auto] md:grid-cols-[auto_minmax(260px,440px)_auto] items-center gap-3">
-                <a href="#top" class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 flex items-center justify-center text-slate-950 font-extrabold text-base shadow-lg shadow-emerald-500/20">
-                        <i class="fa-solid fa-satellite-dish"></i>
-                    </div>
-                    <div class="min-w-0">
-                        <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">GlobalStock<span class="text-emerald-400">Radar</span></h1>
-                        <p class="text-[11px] text-slate-400 truncate">Global IPO &amp; Listed Stock Tracker</p>
-                    </div>
-                </a>
-
-                <button onclick="toggleWatchlistOnly()" id="watchlistBtn" type="button"
-                    class="md:order-3 min-h-[42px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-xs font-semibold text-slate-100 inline-flex items-center gap-2 whitespace-nowrap transition">
-                    <i class="fa-solid fa-star text-amber-400"></i>
-                    <span class="hidden sm:inline">Watchlist</span>
-                    <span class="num px-1.5 py-0.5 rounded-md bg-slate-800 text-amber-300 text-[11px] font-bold" id="watchCount">0</span>
-                </button>
-
-                <div class="col-span-2 md:col-span-1 md:order-2 relative w-full">
-                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none"></i>
-                    <input type="search" id="searchInput" oninput="renderCards()" placeholder="Search company, ticker, or exchange..."
-                        class="w-full min-h-[42px] bg-slate-900/95 border border-slate-700/80 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none rounded-xl pl-10 pr-4 text-sm text-white placeholder-slate-500 transition">
+<body>
+    <header class="topbar">
+        <div class="wrap nav-grid">
+            <a href="#top" class="brand">
+                <div class="logo">GSR</div>
+                <div>
+                    <h1>GlobalStock<span>Radar</span></h1>
+                    <p>Global IPO &amp; Listed Stock Tracker</p>
                 </div>
+            </a>
+
+            <button type="button" id="watchlistBtn" class="watch-btn" onclick="toggleWatchlistOnly()">
+                <span>★ Watchlist</span>
+                <span class="badge-num" id="watchCount">0</span>
+            </button>
+
+            <div class="search-box">
+                <input type="search" id="searchInput" oninput="renderCards()" placeholder="Search company, ticker, NSE, NASDAQ...">
             </div>
         </div>
     </header>
 
-    <main id="top" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-grow w-full space-y-6 sm:space-y-8">
-
-        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div class="card-surface rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 min-w-0">
-                <div class="w-9 h-9 shrink-0 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center"><i class="fa-solid fa-globe"></i></div>
-                <div class="min-w-0">
-                    <p class="text-[11px] text-slate-400 truncate">Feed Status</p>
-                    <p class="text-sm sm:text-base font-bold text-emerald-400 truncate" id="feedStatus">Connecting...</p>
-                </div>
+    <main id="top" class="wrap">
+        <section class="stats">
+            <div class="card">
+                <p class="stat-label">Feed Status</p>
+                <p class="stat-val ok" id="feedStatus">Connecting...</p>
             </div>
-            <div class="card-surface rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 min-w-0">
-                <div class="w-9 h-9 shrink-0 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center"><i class="fa-solid fa-layer-group"></i></div>
-                <div class="min-w-0">
-                    <p class="text-[11px] text-slate-400 truncate">Visible Entries</p>
-                    <p class="text-sm sm:text-base font-bold text-white num truncate" id="visibleCount">0 Items</p>
-                </div>
+            <div class="card">
+                <p class="stat-label">Visible Entries</p>
+                <p class="stat-val" id="visibleCount">0 Items</p>
             </div>
-            <div class="card-surface rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 min-w-0">
-                <div class="w-9 h-9 shrink-0 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center"><i class="fa-solid fa-newspaper"></i></div>
-                <div class="min-w-0">
-                    <p class="text-[11px] text-slate-400 truncate">News Articles</p>
-                    <p class="text-sm sm:text-base font-bold text-white num truncate" id="newsCount">0 Stories</p>
-                </div>
+            <div class="card">
+                <p class="stat-label">News Articles</p>
+                <p class="stat-val" id="newsCount">0 Stories</p>
             </div>
-            <div class="card-surface rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 min-w-0">
-                <div class="w-9 h-9 shrink-0 rounded-xl bg-violet-500/15 text-violet-400 flex items-center justify-center"><i class="fa-solid fa-clock"></i></div>
-                <div class="min-w-0">
-                    <p class="text-[11px] text-slate-400 truncate">Last Synced</p>
-                    <p class="text-sm sm:text-base font-bold text-white num truncate" id="lastSync">--</p>
-                </div>
+            <div class="card">
+                <p class="stat-label">Last Synced</p>
+                <p class="stat-val" id="lastSync">--</p>
             </div>
         </section>
 
-        <section class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
-                <button type="button" onclick="setMarket('ALL', this)" class="m-pill shrink-0 min-h-[40px] bg-emerald-500 text-slate-950 font-bold px-4 rounded-xl text-xs whitespace-nowrap transition">All World</button>
-                <button type="button" onclick="setMarket('USA', this)" class="m-pill shrink-0 min-h-[40px] bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 px-4 rounded-xl text-xs font-semibold whitespace-nowrap transition">USA</button>
-                <button type="button" onclick="setMarket('INDIA', this)" class="m-pill shrink-0 min-h-[40px] bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 px-4 rounded-xl text-xs font-semibold whitespace-nowrap transition">India</button>
-                <button type="button" onclick="setMarket('EUROPE', this)" class="m-pill shrink-0 min-h-[40px] bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 px-4 rounded-xl text-xs font-semibold whitespace-nowrap transition">Europe</button>
+        <section class="filters">
+            <div class="pill-row">
+                <button type="button" class="pill m-pill active" onclick="setMarket('ALL', this)">All World</button>
+                <button type="button" class="pill m-pill" onclick="setMarket('INDIA', this)">India</button>
+                <button type="button" class="pill m-pill" onclick="setMarket('USA', this)">USA</button>
+                <button type="button" class="pill m-pill" onclick="setMarket('EUROPE', this)">Europe</button>
             </div>
-
-            <div class="grid grid-cols-3 sm:inline-flex bg-slate-900/95 p-1 rounded-xl border border-slate-800 gap-1 w-full sm:w-auto">
-                <button type="button" onclick="setType('ALL', this)" class="t-pill min-h-[36px] bg-slate-800 text-white px-3.5 rounded-lg text-xs font-semibold whitespace-nowrap transition">All</button>
-                <button type="button" onclick="setType('IPO', this)" class="t-pill min-h-[36px] text-slate-400 hover:text-white px-3.5 rounded-lg text-xs font-semibold whitespace-nowrap transition">IPOs</button>
-                <button type="button" onclick="setType('STOCK', this)" class="t-pill min-h-[36px] text-slate-400 hover:text-white px-3.5 rounded-lg text-xs font-semibold whitespace-nowrap transition">Listed</button>
+            <div class="pill-row">
+                <button type="button" class="pill t-pill active" onclick="setType('ALL', this)">All</button>
+                <button type="button" class="pill t-pill" onclick="setType('IPO', this)">IPOs</button>
+                <button type="button" class="pill t-pill" onclick="setType('STOCK', this)">Listed</button>
             </div>
         </section>
 
-        <section id="radarGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 items-stretch"></section>
+        <section id="radarGrid" class="cards-grid"></section>
 
-        <section class="space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                <h2 class="text-base sm:text-lg font-bold text-white"><i class="fa-solid fa-newspaper text-amber-400 mr-2"></i>Latest Verified Market News</h2>
-                <span class="text-xs text-slate-400">Auto-synced via Marketaux</span>
+        <section>
+            <div class="sec-head" style="margin-bottom: 12px;">
+                <h2>Latest Verified Market News</h2>
+                <span>Auto-synced via Marketaux</span>
             </div>
-            <div id="newsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch"></div>
+            <div id="newsGrid" class="cards-grid"></div>
         </section>
 
-        <section class="card-surface p-4 sm:p-6 rounded-2xl">
-            <div class="mb-4">
-                <h2 class="text-base sm:text-lg font-bold text-white"><i class="fa-solid fa-calculator text-emerald-400 mr-2"></i>Listing &amp; Profit Estimator</h2>
-                <p class="text-xs text-slate-400">Works across any currency ($, ₹, €, £)</p>
+        <section class="card">
+            <div class="sec-head">
+                <h2>Listing &amp; Profit Estimator</h2>
+                <span>Works across $, ₹, €, £</span>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 items-stretch">
-                <label class="block bg-slate-950/90 p-3.5 rounded-xl border border-slate-800 focus-within:border-emerald-400/70 transition">
-                    <span class="block text-[11px] font-medium text-slate-400 mb-1">Offer / Buy Price</span>
-                    <input type="number" id="calcPrice" value="432" min="0" step="any" oninput="calculateGain()" class="w-full bg-transparent text-lg font-bold text-white num focus:outline-none">
+            <div class="calc-grid">
+                <label class="field">
+                    <span>Offer / Buy Price</span>
+                    <input type="number" id="calcPrice" value="432" min="0" step="any" oninput="calculateGain()">
                 </label>
-                <label class="block bg-slate-950/90 p-3.5 rounded-xl border border-slate-800 focus-within:border-emerald-400/70 transition">
-                    <span class="block text-[11px] font-medium text-slate-400 mb-1">Est. GMP / Gain per Share</span>
-                    <input type="number" id="calcGmp" value="113" step="any" oninput="calculateGain()" class="w-full bg-transparent text-lg font-bold text-emerald-400 num focus:outline-none">
+                <label class="field">
+                    <span>Est. GMP / Gain per Share</span>
+                    <input type="number" id="calcGmp" value="113" step="any" oninput="calculateGain()">
                 </label>
-                <label class="block bg-slate-950/90 p-3.5 rounded-xl border border-slate-800 focus-within:border-emerald-400/70 transition">
-                    <span class="block text-[11px] font-medium text-slate-400 mb-1">Lot Size / Shares</span>
-                    <input type="number" id="calcQty" value="34" min="0" step="1" oninput="calculateGain()" class="w-full bg-transparent text-lg font-bold text-white num focus:outline-none">
+                <label class="field">
+                    <span>Lot Size / Shares</span>
+                    <input type="number" id="calcQty" value="34" min="0" step="1" oninput="calculateGain()">
                 </label>
-                <div class="bg-gradient-to-br from-emerald-500/20 to-cyan-500/15 p-3.5 rounded-xl border border-emerald-500/40 flex flex-col justify-center">
-                    <span class="text-[11px] font-medium text-emerald-300">Est. Listing &amp; Profit</span>
-                    <div class="text-base sm:text-lg font-extrabold text-white num mt-0.5 break-words" id="calcResult">545 (+26.2%) • +3,842</div>
+                <div class="calc-out">
+                    <span class="stat-label ok">Est. Listing &amp; Profit</span>
+                    <strong id="calcResult" style="font-size: 16px;">545 (+26.2%) • +3,842</strong>
                 </div>
             </div>
         </section>
-
     </main>
 
-    <div id="detailModal" onclick="if(event.target === this) closeModal()" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-end sm:items-center justify-center z-50 p-0 sm:p-4">
-        <div class="bg-slate-900 border-t sm:border border-slate-700 w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 relative max-h-[88vh] overflow-y-auto">
-            <button type="button" onclick="closeModal()" aria-label="Close modal" class="sticky top-0 ml-auto mb-2 w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
+    <div id="detailModal" class="modal-bg" onclick="if(event.target===this) closeModal()">
+        <div class="modal-card">
+            <button type="button" class="close-btn" onclick="closeModal()">✕</button>
             <div id="modalContent"></div>
         </div>
     </div>
 
-    <footer class="border-t border-slate-800/90 bg-slate-950 py-6 px-4 sm:px-6 text-center text-xs text-slate-500">
-        <p class="text-slate-300 font-semibold mb-1.5">GlobalStockRadar &copy; 2026–2027</p>
-        <p class="max-w-2xl mx-auto leading-relaxed">Disclaimer: Market data and news headlines are automatically aggregated for educational and informational purposes only and do not constitute registered investment advice. Always verify official filings (SEC, SEBI, Exchanges) before investing.</p>
+    <footer>
+        <p style="color:#e2e8f0;font-weight:700;margin:0 0 6px;">GlobalStockRadar &copy; 2026–2027</p>
+        <p style="max-width:720px;margin:0 auto;">Disclaimer: Market data and news headlines are aggregated for educational and informational purposes only and do not constitute registered investment advice. Always verify official filings (SEC, SEBI, Exchanges) before investing.</p>
     </footer>
 
     <script>
-        // फक्त तुझा Supabase Project URL आणि PUBLIC anon/publishable की खाली टाक (service_role कधीही टाकू नकोस)
-        const SUPABASE_URL = "https://rfjyvrreuqnlyfsjhftp.supabase.co".replace(/\/+$/, "");
+        const SUPABASE_URL = "https://rfjyvrreuqnlyfsjhftp.supabase.co"/, "");
         const SUPABASE_ANON_KEY = "sb_publishable_dr_Lbfyz9zw5DR1QONRAgQ_Fz2dts-b";
 
         let marketData = [];
@@ -224,38 +323,33 @@
             const statusEl = document.getElementById("feedStatus");
             if (!SUPABASE_URL.startsWith("https://") || SUPABASE_ANON_KEY === "YOUR_SUPABASE_ANON_KEY") {
                 statusEl.textContent = "Add Anon Key";
-                statusEl.className = "text-sm sm:text-base font-bold text-amber-300 truncate";
+                statusEl.className = "stat-val warn";
                 renderCards();
                 renderNews();
                 return;
             }
-
             try {
                 const headers = {
                     apikey: SUPABASE_ANON_KEY,
                     Authorization: "Bearer " + SUPABASE_ANON_KEY,
                 };
                 const [itemsRes, newsRes] = await Promise.all([
-                    fetch(SUPABASE_URL + "/rest/v1/radar_items?select=*&order=updated_at.desc&limit=60", { headers }),
+                    fetch(SUPABASE_URL + "/rest/v1/radar_items?select=*&order=updated_at.desc&limit=80", { headers }),
                     fetch(SUPABASE_URL + "/rest/v1/radar_news?select=*&order=published_at.desc&limit=9", { headers }),
                 ]);
-
-                if (!itemsRes.ok) throw new Error("Items HTTP " + itemsRes.status);
+                if (!itemsRes.ok) throw new Error("HTTP " + itemsRes.status);
                 marketData = await itemsRes.json();
                 newsData = newsRes.ok ? await newsRes.json() : [];
-
                 statusEl.textContent = "Live Connected";
-                statusEl.className = "text-sm sm:text-base font-bold text-emerald-400 truncate";
-
+                statusEl.className = "stat-val ok";
                 if (marketData.length > 0 && marketData[0].updated_at) {
                     const dt = new Date(marketData[0].updated_at);
                     document.getElementById("lastSync").textContent = dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
                 }
-            } catch (err) {
+            } catch {
                 statusEl.textContent = "Sync Error";
-                statusEl.className = "text-sm sm:text-base font-bold text-rose-400 truncate";
+                statusEl.className = "stat-val err";
             }
-
             renderCards();
             renderNews();
         }
@@ -264,27 +358,19 @@
             event.stopPropagation();
             watchlist = watchlist.includes(id) ? watchlist.filter(x => x !== id) : [...watchlist, id];
             localStorage.setItem("gsr_watchlist", JSON.stringify(watchlist));
-            updateWatchCount();
+            document.getElementById("watchCount").textContent = watchlist.length;
             renderCards();
-        }
-
-        function updateWatchCount() {
-            document.getElementById("watchCount").innerText = watchlist.length;
         }
 
         function toggleWatchlistOnly() {
             showWatchlistOnly = !showWatchlistOnly;
-            const btn = document.getElementById("watchlistBtn");
-            btn.classList.toggle("border-amber-400", showWatchlistOnly);
-            btn.classList.toggle("bg-amber-500/10", showWatchlistOnly);
+            document.getElementById("watchlistBtn").classList.toggle("active", showWatchlistOnly);
             renderCards();
         }
 
         function renderCards() {
             const grid = document.getElementById("radarGrid");
             const query = document.getElementById("searchInput").value.trim().toLowerCase();
-            grid.innerHTML = "";
-
             const filtered = marketData.filter(item => {
                 const mMatch = currentMarket === "ALL" || item.market === currentMarket;
                 const tMatch = currentType === "ALL" || item.asset_type === currentType;
@@ -297,142 +383,105 @@
                 return mMatch && tMatch && wMatch && sMatch;
             });
 
-            document.getElementById("visibleCount").innerText = `${filtered.length} ${filtered.length === 1 ? "Item" : "Items"}`;
-
-            if (filtered.length === 0) {
-                grid.innerHTML = `<div class="col-span-full card-surface rounded-2xl text-center py-12 px-4 text-slate-400 text-sm">No matching live entries found yet. Paste your Supabase URL &amp; public anon key in index.html or clear filters.</div>`;
+            document.getElementById("visibleCount").textContent = filtered.length + (filtered.length === 1 ? " Item" : " Items");
+            if (!filtered.length) {
+                grid.innerHTML = '<div class="card" style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:13px;">No matching entries found for this filter yet.</div>';
                 return;
             }
-
-            filtered.forEach(item => {
-                const score = Math.max(0, Math.min(100, Number(item.score) || 50));
-                const verdict = String(item.verdict || "TRACKING");
-                const isNeg = verdict.includes("AVOID");
-                const badgeClass = isNeg
-                    ? "bg-rose-500/15 text-rose-300 border-rose-500/35"
-                    : "bg-emerald-500/15 text-emerald-300 border-emerald-500/35";
-                const barColor = isNeg ? "bg-rose-500" : "bg-emerald-400";
-                const isStarred = watchlist.includes(item.id);
+            grid.innerHTML = filtered.map(item => {
+                const starred = watchlist.includes(item.id);
                 const priceText = item.price_band && item.price_band !== "TBA"
-                    ? `${esc(item.currency || "$")}${esc(item.price_band)}`
+                    ? esc(item.currency || "$") + esc(item.price_band)
                     : "TBA";
-
-                grid.innerHTML += `
-                    <article onclick="openDetails(${item.id})" class="card-surface rounded-2xl p-4 sm:p-5 cursor-pointer flex flex-col h-full min-w-0">
-                        <div class="flex justify-between items-start gap-2.5 mb-3">
-                            <div class="min-w-0">
-                                <span class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wide truncate">${esc(item.market)} • ${esc(item.exchange)} • ${esc(item.asset_type)}</span>
-                                <h3 class="text-base font-bold text-white mt-0.5 leading-snug break-words">${esc(item.name)}</h3>
+                return `
+                    <article class="card item-card" onclick="openDetails(${item.id})">
+                        <div class="item-top">
+                            <div style="min-width:0;">
+                                <div class="meta">${esc(item.market)} • ${esc(item.exchange)} • ${esc(item.asset_type)}</div>
+                                <h3 class="item-title">${esc(item.name)}</h3>
                             </div>
-                            <button type="button" onclick="toggleWatch(${item.id}, event)" aria-label="Toggle watchlist"
-                                class="w-9 h-9 shrink-0 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 flex items-center justify-center transition">
-                                <i class="fa-${isStarred ? "solid text-amber-400" : "regular text-slate-500"} fa-star text-xs"></i>
-                            </button>
+                            <button type="button" class="star-btn ${starred ? "starred" : ""}" onclick="toggleWatch(${item.id}, event)">${starred ? "★" : "☆"}</button>
                         </div>
-
-                        <div class="mb-4">
-                            <div class="flex justify-between items-center gap-2 text-xs mb-1.5">
-                                <span class="font-bold px-2.5 py-0.5 rounded-md border ${badgeClass} whitespace-nowrap">${esc(verdict)}</span>
-                                <span class="text-slate-400 num whitespace-nowrap">Score: <b class="text-white">${score}%</b></span>
+                        <div class="price-box">
+                            <div>
+                                <span>${item.asset_type === "IPO" ? "Offer Price" : "Last Price"}</span>
+                                <strong>${priceText}</strong>
                             </div>
-                            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
-                                <div class="${barColor} h-full rounded-full" style="width: ${score}%"></div>
+                            <div>
+                                <span>${item.asset_type === "IPO" ? "Status" : "Daily Move"}</span>
+                                <strong class="ok">${esc(item.est_listing || "TRACKING")}</strong>
                             </div>
                         </div>
-
-                        <div class="grid grid-cols-2 gap-2.5 bg-slate-950/90 p-3 rounded-xl border border-slate-800/90 mb-4">
-                            <div class="min-w-0">
-                                <span class="text-[11px] text-slate-400 block truncate">${item.asset_type === "IPO" ? "Offer Price" : "Last Price"}</span>
-                                <span class="text-sm font-bold text-white num break-words">${priceText}</span>
-                            </div>
-                            <div class="min-w-0">
-                                <span class="text-[11px] text-slate-400 block truncate">${item.asset_type === "IPO" ? "Status" : "Daily Move"}</span>
-                                <span class="text-sm font-extrabold num break-words text-emerald-400">${esc(item.est_listing || "TRACKING")}</span>
-                            </div>
-                        </div>
-
-                        <div class="mt-auto pt-3 border-t border-slate-800/90 flex justify-between items-center gap-2 text-xs">
-                            <span class="text-slate-400 truncate">${esc(item.event_date || item.source_name)}</span>
-                            <span class="text-emerald-400 font-bold whitespace-nowrap">Details &amp; Docs <i class="fa-solid fa-chevron-right text-[10px] ml-0.5"></i></span>
+                        <div class="item-foot">
+                            <span>${esc(item.event_date || item.source_name)}</span>
+                            <strong class="ok">Details &amp; Docs →</strong>
                         </div>
                     </article>
                 `;
-            });
+            }).join("");
         }
 
         function renderNews() {
             const grid = document.getElementById("newsGrid");
-            document.getElementById("newsCount").innerText = `${newsData.length} ${newsData.length === 1 ? "Story" : "Stories"}`;
-            if (newsData.length === 0) {
-                grid.innerHTML = `<div class="col-span-full card-surface rounded-2xl p-6 text-center text-xs text-slate-400">News headlines will appear here once connected to Supabase.</div>`;
+            document.getElementById("newsCount").textContent = newsData.length + (newsData.length === 1 ? " Story" : " Stories");
+            if (!newsData.length) {
+                grid.innerHTML = '<div class="card" style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:13px;">Run GitHub Actions sync to load Marketaux headlines.</div>';
                 return;
             }
             grid.innerHTML = newsData.map(n => `
-                <a href="${safeUrl(n.url)}" target="_blank" rel="noopener noreferrer" class="card-surface rounded-2xl p-4 flex flex-col h-full min-w-0">
-                    <span class="text-[11px] font-bold uppercase tracking-wide text-amber-300 truncate">${esc(n.source)}</span>
-                    <h3 class="text-sm font-bold text-white mt-1.5 leading-snug break-words">${esc(n.title)}</h3>
-                    <p class="text-xs text-slate-400 mt-2 leading-relaxed flex-grow">${esc(n.summary || "")}</p>
-                    <span class="mt-3 pt-2.5 border-t border-slate-800/80 text-[11px] text-emerald-400 font-semibold">Read source article <i class="fa-solid fa-arrow-up-right-from-square ml-1 text-[10px]"></i></span>
+                <a class="card item-card" href="${safeUrl(n.url)}" target="_blank" rel="noopener noreferrer">
+                    <div class="meta warn">${esc(n.source)}</div>
+                    <h3 class="item-title">${esc(n.title)}</h3>
+                    <p style="margin:0;font-size:12px;color:#94a3b8;">${esc(n.summary || "")}</p>
+                    <div class="item-foot"><span>Verified source</span><strong class="ok">Read →</strong></div>
                 </a>
             `).join("");
         }
 
         function setMarket(m, btn) {
             currentMarket = m;
-            document.querySelectorAll(".m-pill").forEach(el => {
-                el.className = "m-pill shrink-0 min-h-[40px] bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 px-4 rounded-xl text-xs font-semibold whitespace-nowrap transition";
-            });
-            btn.className = "m-pill shrink-0 min-h-[40px] bg-emerald-500 text-slate-950 font-bold px-4 rounded-xl text-xs whitespace-nowrap transition";
+            document.querySelectorAll(".m-pill").forEach(el => el.classList.remove("active"));
+            btn.classList.add("active");
             renderCards();
         }
 
         function setType(t, btn) {
             currentType = t;
-            document.querySelectorAll(".t-pill").forEach(el => {
-                el.className = "t-pill min-h-[36px] text-slate-400 hover:text-white px-3.5 rounded-lg text-xs font-semibold whitespace-nowrap transition";
-            });
-            btn.className = "t-pill min-h-[36px] bg-slate-800 text-white px-3.5 rounded-lg text-xs font-semibold whitespace-nowrap transition";
+            document.querySelectorAll(".t-pill").forEach(el => el.classList.remove("active"));
+            btn.classList.add("active");
             renderCards();
         }
 
         function calculateGain() {
-            const price = parseFloat(document.getElementById("calcPrice").value) || 0;
-            const gmp = parseFloat(document.getElementById("calcGmp").value) || 0;
-            const qty = parseFloat(document.getElementById("calcQty").value) || 0;
-            const est = price + gmp;
-            const pct = price > 0 ? ((gmp / price) * 100).toFixed(1) : "0.0";
-            const total = gmp * qty;
-            const sign = total >= 0 ? "+" : "";
-            document.getElementById("calcResult").innerText = `${est} (${gmp >= 0 ? "+" : ""}${pct}%) • ${sign}${total.toLocaleString()}`;
+            const p = parseFloat(document.getElementById("calcPrice").value) || 0;
+            const g = parseFloat(document.getElementById("calcGmp").value) || 0;
+            const q = parseFloat(document.getElementById("calcQty").value) || 0;
+            const pct = p > 0 ? ((g / p) * 100).toFixed(1) : "0.0";
+            const total = g * q;
+            document.getElementById("calcResult").textContent = `${p + g} (${g >= 0 ? "+" : ""}${pct}%) • ${total >= 0 ? "+" : ""}${total.toLocaleString()}`;
         }
 
         function openDetails(id) {
             const item = marketData.find(x => x.id === id);
             if (!item) return;
-            const modal = document.getElementById("detailModal");
             document.getElementById("modalContent").innerHTML = `
-                <span class="text-xs font-bold uppercase text-emerald-400">${esc(item.market)} • ${esc(item.exchange)} • ${esc(item.asset_type)}</span>
-                <h2 class="text-xl font-extrabold text-white mt-1 break-words">${esc(item.name)} (${esc(item.symbol)})</h2>
-                <p class="text-xs text-slate-400 mt-1 mb-4">Source: ${esc(item.source_name)} • ${esc(item.event_date || "")}</p>
-                <div class="grid grid-cols-2 gap-3 bg-slate-950 p-4 rounded-xl border border-slate-800 mb-5 text-xs">
-                    <div><span class="text-slate-400 block mb-0.5">Price / Band</span><b class="text-white num text-sm">${esc(item.currency || "$")}${esc(item.price_band || "TBA")}</b></div>
-                    <div><span class="text-slate-400 block mb-0.5">Status / Move</span><b class="text-emerald-400 num text-sm">${esc(item.est_listing || "TRACKING")}</b></div>
+                <div class="meta ok">${esc(item.market)} • ${esc(item.exchange)} • ${esc(item.asset_type)}</div>
+                <h2 style="margin:4px 0 6px;font-size:20px;">${esc(item.name)} (${esc(item.symbol)})</h2>
+                <p style="margin:0 0 14px;font-size:12px;color:#94a3b8;">Source: ${esc(item.source_name)} • ${esc(item.event_date || "")}</p>
+                <div class="price-box">
+                    <div><span>Price / Band</span><strong>${esc(item.currency || "$")}${esc(item.price_band || "TBA")}</strong></div>
+                    <div><span>Status / Move</span><strong class="ok">${esc(item.est_listing || "TRACKING")}</strong></div>
                 </div>
-                <a href="${safeUrl(item.doc_url)}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-4 py-3 rounded-xl transition">
-                    <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Official Regulator Portal
-                </a>
+                <a class="doc-btn" href="${safeUrl(item.doc_url)}" target="_blank" rel="noopener noreferrer">Open Official Regulator Filing →</a>
             `;
-            modal.classList.remove("hidden");
-            modal.classList.add("flex");
+            document.getElementById("detailModal").classList.add("open");
         }
 
         function closeModal() {
-            const modal = document.getElementById("detailModal");
-            modal.classList.add("hidden");
-            modal.classList.remove("flex");
+            document.getElementById("detailModal").classList.remove("open");
         }
 
-        updateWatchCount();
+        document.getElementById("watchCount").textContent = watchlist.length;
         loadLiveData();
     </script>
 </body>
