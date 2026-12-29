@@ -43,43 +43,135 @@ async function upsertRows(table, conflictCols, rows) {
   }
 }
 
-function cleanXml(str = "") {
-  return String(str)
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .trim();
-}
-
-async function fetchStooqQuote(stooqSymbol) {
-  const url = buildUrl(["stooq", "com"], "/q/l/", {
-    s: stooqSymbol.toLowerCase(),
-    f: "sd2t2ohlcv",
-    h: "",
-    e: "csv",
+async function fetchYahooQuote(yahooSymbol) {
+  const url = buildUrl(
+    ["query1", "finance", "yahoo", "com"],
+    "/v8/finance/chart/" + encodeURIComponent(yahooSymbol),
+    { interval: "1d", range: "2d" }
+  );
+  const res = await fetch(url, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+      Accept: "application/json",
+    },
   });
-  const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" } });
   if (!res.ok) return null;
-  const lines = (await res.text()).trim().split(/\r?\n/);
-  if (lines.length < 2) return null;
-  const cols = lines[1].split(",");
-  const open = parseFloat(cols[3]);
-  const close = parseFloat(cols[6]);
-  if (!Number.isFinite(close) || close <= 0) return null;
-  const pctNum = Number.isFinite(open) && open > 0 ? ((close - open) / open) * 100 : 0;
+  const json = await res.json();
+  const meta = json && json.chart && json.chart.result && json.chart.result[0] && json.chart.result[0].meta;
+  const price = meta && meta.regularMarketPrice;
+  const prev = (meta && (meta.chartPreviousClose || meta.previousClose)) || price;
+  if (typeof price !== "number" || price <= 0) return null;
+  const pctNum = typeof prev === "number" && prev > 0 ? ((price - prev) / prev) * 100 : 0;
   return {
-    close,
-    date: cols[1] && cols[1] !== "N/D" ? cols[1] : new Date().toISOString().slice(0, 10),
+    price: price.toFixed(2),
     move: "Day " + (pctNum >= 0 ? "+" : "") + pctNum.toFixed(2) + "%",
   };
 }
 
-async function syncUsMarket() {
+async function fetchFinnhubQuote(symbol) {
+  if (!FINNHUB_KEY) return null;
+  const url = buildUrl(["finnhub", "io"], "/api/v1/quote", {
+    symbol,
+    token: FINNHUB_KEY,
+  });
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  const q = await res.json();
+  if (!q || typeof q.c !== "number" || q.c <= 0) return null;
+  const pct = typeof q.dp === "number" ? (q.dp >= 0 ? "+" : "") + q.dp.toFixed(2) + "%" : "0.00%";
+  return {
+    price: q.c.toFixed(2),
+    move: "Day " + pct,
+  };
+}
+
+async function syncAllStocks() {
+  const today = new Date().toISOString().slice(0, 10);
+  const list = [
+    { market: "USA", exchange: "NASDAQ", currency: "$", symbol: "NVDA", yahoo: "NVDA", name: "NVIDIA Corporation", doc: "https://sec.gov" },
+    { market: "USA", exchange: "NASDAQ", currency: "$", symbol: "AAPL", yahoo: "AAPL", name: "Apple Inc.", doc: "https://sec.gov" },
+    { market: "USA", exchange: "NASDAQ", currency: "$", symbol: "MSFT", yahoo: "MSFT", name: "Microsoft Corporation", doc: "https://sec.gov" },
+    { market: "INDIA", exchange: "NSE", currency: "₹", symbol: "RELIANCE", yahoo: "RELIANCE.NS", name: "Reliance Industries Ltd", doc: "https://nseindia.com" },
+    { market: "INDIA", exchange: "NSE", currency: "₹", symbol: "TCS", yahoo: "TCS.NS", name: "Tata Consultancy Services Ltd", doc: "https://nseindia.com" },
+    { market: "INDIA", exchange: "NSE", currency: "₹", symbol: "HDFCBANK", yahoo: "HDFCBANK.NS", name: "HDFC Bank Ltd", doc: "https://nseindia.com" },
+    { market: "INDIA", exchange: "NSE", currency: "₹", symbol: "INFY", yahoo: "INFY.NS", name: "Infosys Ltd", doc: "https://nseindia.com" },
+    { market: "EUROPE", exchange: "XETRA", currency: "€", symbol: "SAP", yahoo: "SAP.DE", name: "SAP SE", doc: "https://europa.eu" },
+    { market: "EUROPE", exchange: "XETRA", currency: "€", symbol: "SIE", yahoo: "SIE.DE", name: "Siemens AG", doc: "https://europa.eu" },
+    { market: "EUROPE", exchange: "LSE", currency: "£", symbol: "AZN", yahoo: "AZN.L", name: "AstraZeneca plc", doc: "https://fca.org.uk" },
+  ];
+
+  const rows = [];
+  for (const s of list) {
+    let q = null;
+    if (s.market === "USA") {
+      q = await fetchFinnhubQuote(s.symbol);
+    }
+    if (!q) {
+      try {
+        q = await fetchYahooQuote(s.yahoo);
+      } catch (e) {
+        q = null;
+      }
+    }
+    rows.push({
+      symbol: s.symbol,
+      name: s.name,
+      market: s.market,
+      exchange: s.exchange,
+      asset_type: "STOCK",
+      currency: s.currency,
+      price_band: q ? q.price : "TBA",
+      est_listing: q ? q.move : "CHECK EXCHANGE",
+      verdict: "TRACKING",
+      score: 75,
+      event_date: "Updated " + today,
+      doc_url: s.doc,
+      source_name: q ? (s.market === "USA" && FINNHUB_KEY ? "Finnhub Quote" : "Yahoo Chart") : "Exchange Directory",
+      updated_at: new Date().toISOString(),
+    });
+  }
+
+  await upsertRows("radar_items", "symbol,exchange,asset_type", rows);
+  console.log("Stocks upserted: " + rows.length);
+}
+
+async function syncIpoTrackers() {
   const today = new Date().toISOString().slice(0, 10);
   const nextMonth = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-  const items = [];
+  const ipoRows = [
+    {
+      symbol: "NSE-IPO-DESK",
+      name: "India Mainboard & SME IPO Subscription Desk",
+      market: "INDIA",
+      exchange: "NSE / BSE",
+      asset_type: "IPO",
+      currency: "₹",
+      price_band: "TBA",
+      est_listing: "VERIFY NSE",
+      verdict: "TRACKING",
+      score: 68,
+      event_date: "Updated " + today,
+      doc_url: "https://nseindia.com",
+      source_name: "NSE Official IPO Portal",
+      updated_at: new Date().toISOString(),
+    },
+    {
+      symbol: "EU-IPO-DESK",
+      name: "Europe & UK Upcoming IPO Prospectus Desk",
+      market: "EUROPE",
+      exchange: "LSE / EURONEXT",
+      asset_type: "IPO",
+      currency: "€",
+      price_band: "TBA",
+      est_listing: "VERIFY FCA/ESMA",
+      verdict: "TRACKING",
+      score: 64,
+      event_date: "Updated " + today,
+      doc_url: "https://europa.eu",
+      source_name: "ESMA / FCA Portal",
+      updated_at: new Date().toISOString(),
+    },
+  ];
 
   if (FINNHUB_KEY) {
     const ipoUrl = buildUrl(["finnhub", "io"], "/api/v1/calendar/ipo", {
@@ -87,13 +179,13 @@ async function syncUsMarket() {
       to: nextMonth,
       token: FINNHUB_KEY,
     });
-    const ipoRes = await fetch(ipoUrl);
-    if (ipoRes.ok) {
-      const ipoData = await ipoRes.json();
-      for (const ipo of (ipoData.ipoCalendar || []).slice(0, 12)) {
+    const res = await fetch(ipoUrl);
+    if (res.ok) {
+      const json = await res.json();
+      for (const ipo of (json.ipoCalendar || []).slice(0, 10)) {
         const symbol = String(ipo.symbol || ipo.name || "").trim().slice(0, 24);
         if (!symbol) continue;
-        items.push({
+        ipoRows.push({
           symbol,
           name: String(ipo.name || symbol).trim(),
           market: "USA",
@@ -111,187 +203,63 @@ async function syncUsMarket() {
         });
       }
     }
-
-    for (const s of [
-      { symbol: "NVDA", name: "NVIDIA Corporation", exchange: "NASDAQ" },
-      { symbol: "AAPL", name: "Apple Inc.", exchange: "NASDAQ" },
-      { symbol: "MSFT", name: "Microsoft Corporation", exchange: "NASDAQ" },
-    ]) {
-      const qUrl = buildUrl(["finnhub", "io"], "/api/v1/quote", {
-        symbol: s.symbol,
-        token: FINNHUB_KEY,
-      });
-      const qRes = await fetch(qUrl);
-      if (!qRes.ok) continue;
-      const q = await qRes.json();
-      if (!q || typeof q.c !== "number" || q.c <= 0) continue;
-      const pct = typeof q.dp === "number" ? (q.dp >= 0 ? "+" : "") + q.dp.toFixed(2) + "%" : "0.00%";
-      items.push({
-        symbol: s.symbol,
-        name: s.name,
-        market: "USA",
-        exchange: s.exchange,
-        asset_type: "STOCK",
-        currency: "$",
-        price_band: q.c.toFixed(2),
-        est_listing: "Day " + pct,
-        verdict: "TRACKING",
-        score: 76,
-        event_date: "Updated " + today,
-        doc_url: "https://sec.gov",
-        source_name: "Finnhub Quote",
-        updated_at: new Date().toISOString(),
-      });
-    }
-  }
-
-  await upsertRows("radar_items", "symbol,exchange,asset_type", items);
-  console.log("USA synced: " + items.length);
-}
-
-async function syncRegionalStocks() {
-  const targets = [
-    { market: "INDIA", exchange: "NSE", currency: "₹", symbol: "RELIANCE", name: "Reliance Industries Ltd", stooq: "RELIANCE.IN", doc: "https://nseindia.com" },
-    { market: "INDIA", exchange: "NSE", currency: "₹", symbol: "TCS", name: "Tata Consultancy Services Ltd", stooq: "TCS.IN", doc: "https://nseindia.com" },
-    { market: "INDIA", exchange: "NSE", currency: "₹", symbol: "HDFCBANK", name: "HDFC Bank Ltd", stooq: "HDFCBANK.IN", doc: "https://nseindia.com" },
-    { market: "INDIA", exchange: "NSE", currency: "₹", symbol: "INFY", name: "Infosys Ltd", stooq: "INFY.IN", doc: "https://nseindia.com" },
-    { market: "INDIA", exchange: "NSE", currency: "₹", symbol: "ICICIBANK", name: "ICICI Bank Ltd", stooq: "ICICIBANK.IN", doc: "https://nseindia.com" },
-    { market: "EUROPE", exchange: "XETRA", currency: "€", symbol: "SAP", name: "SAP SE", stooq: "SAP.DE", doc: "https://europa.eu" },
-    { market: "EUROPE", exchange: "XETRA", currency: "€", symbol: "SIE", name: "Siemens AG", stooq: "SIE.DE", doc: "https://europa.eu" },
-    { market: "EUROPE", exchange: "XETRA", currency: "€", symbol: "ALV", name: "Allianz SE", stooq: "ALV.DE", doc: "https://europa.eu" },
-    { market: "EUROPE", exchange: "LSE", currency: "£", symbol: "AZN", name: "AstraZeneca plc", stooq: "AZN.UK", doc: "https://fca.org.uk" },
-    { market: "EUROPE", exchange: "LSE", currency: "£", symbol: "HSBA", name: "HSBC Holdings plc", stooq: "HSBA.UK", doc: "https://fca.org.uk" },
-  ];
-
-  const rows = [];
-  for (const t of targets) {
-    try {
-      const q = await fetchStooqQuote(t.stooq);
-      if (!q) {
-        console.log("Stooq empty for " + t.stooq);
-        continue;
-      }
-      rows.push({
-        symbol: t.symbol,
-        name: t.name,
-        market: t.market,
-        exchange: t.exchange,
-        asset_type: "STOCK",
-        currency: t.currency,
-        price_band: q.close.toFixed(2),
-        est_listing: q.move,
-        verdict: "TRACKING",
-        score: 74,
-        event_date: "Close " + q.date,
-        doc_url: t.doc,
-        source_name: "Stooq EOD Feed",
-        updated_at: new Date().toISOString(),
-      });
-    } catch (err) {
-      console.log("Stooq err " + t.stooq + ": " + err.message);
-    }
-  }
-
-  await upsertRows("radar_items", "symbol,exchange,asset_type", rows);
-  const inCount = rows.filter((r) => r.market === "INDIA").length;
-  const euCount = rows.filter((r) => r.market === "EUROPE").length;
-  console.log("INDIA synced: " + inCount + " | EUROPE synced: " + euCount);
-}
-
-async function syncNewsAndRegionalIpos() {
-  const newsRows = [];
-  const ipoRows = [];
-  const today = new Date().toISOString().slice(0, 10);
-
-  if (MARKETAUX_TOKEN) {
-    try {
-      const url = buildUrl(["api", "marketaux", "com"], "/v1/news/all", {
-        language: "en",
-        limit: "9",
-        api_token: MARKETAUX_TOKEN,
-      });
-      const res = await fetch(url);
-      if (res.ok) {
-        const json = await res.json();
-        for (const n of json.data || []) {
-          if (!n || !n.url || !n.title) continue;
-          newsRows.push({
-            title: String(n.title).trim(),
-            summary: n.description ? String(n.description).trim() : "",
-            url: String(n.url).trim(),
-            source: n.source ? String(n.source).trim() : "Marketaux",
-            published_at: n.published_at || new Date().toISOString(),
-          });
-        }
-      } else {
-        console.log("Marketaux HTTP " + res.status);
-      }
-    } catch (err) {
-      console.log("Marketaux err: " + err.message);
-    }
-  }
-
-  const feeds = [
-    { market: "INDIA", exchange: "NSE/SEBI", currency: "₹", q: "India IPO DRHP RHP NSE BSE", gl: "IN", ceid: "IN:en" },
-    { market: "EUROPE", exchange: "EU/UK", currency: "€", q: "Europe UK IPO listing London Euronext", gl: "GB", ceid: "GB:en" },
-  ];
-
-  for (const f of feeds) {
-    try {
-      const rssUrl = buildUrl(["news", "google", "com"], "/rss/search", {
-        q: f.q,
-        hl: "en",
-        gl: f.gl,
-        ceid: f.ceid,
-      });
-      const res = await fetch(rssUrl, { headers: { "User-Agent": "Mozilla/5.0" } });
-      if (!res.ok) {
-        console.log("RSS HTTP " + res.status + " for " + f.market);
-        continue;
-      }
-      const xml = await res.text();
-      const blocks = (xml.match(/<item>[\s\S]*?<\/item>/g) || []).slice(0, 4);
-      for (let i = 0; i < blocks.length; i++) {
-        const b = blocks[i];
-        const title = cleanXml((b.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || "");
-        const link = cleanXml((b.match(/<link>([\s\S]*?)<\/link>/) || [])[1] || "");
-        const pub = cleanXml((b.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1] || "");
-        if (!title || !link) continue;
-        const sym = f.market.slice(0, 2) + "IPO" + title.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 14);
-        ipoRows.push({
-          symbol: sym || f.market + "IPO" + i,
-          name: title.slice(0, 110),
-          market: f.market,
-          exchange: f.exchange,
-          asset_type: "IPO",
-          currency: f.currency,
-          price_band: "TBA",
-          est_listing: "NEWS WATCH",
-          verdict: "TRACKING",
-          score: 63,
-          event_date: pub ? pub.slice(0, 16) : today,
-          doc_url: link,
-          source_name: "Google News RSS (" + f.market + ")",
-          updated_at: new Date().toISOString(),
-        });
-        newsRows.push({
-          title,
-          summary: f.market + " IPO tracking update",
-          url: link,
-          source: f.market + " IPO Feed",
-          published_at: pub ? new Date(pub).toISOString() : new Date().toISOString(),
-        });
-      }
-    } catch (err) {
-      console.log("RSS err " + f.market + ": " + err.message);
-    }
   }
 
   await upsertRows("radar_items", "symbol,exchange,asset_type", ipoRows);
-  await upsertRows("radar_news", "url", newsRows);
-  console.log("Regional IPOs synced: " + ipoRows.length + " | News synced: " + newsRows.length);
+  console.log("IPOs upserted: " + ipoRows.length);
 }
 
-await syncUsMarket();
-await syncRegionalStocks();
-await syncNewsAndRegionalIpos();
+async function syncNews() {
+  if (!MARKETAUX_TOKEN) return;
+  const url = buildUrl(["api", "marketaux", "com"], "/v1/news/all", {
+    language: "en",
+    filter_entities: "true",
+    limit: "9",
+    api_token: MARKETAUX_TOKEN,
+  });
+  const res = await fetch(url);
+  if (!res.ok) {
+    console.log("Marketaux HTTP " + res.status);
+    return;
+  }
+  const json = await res.json();
+  const rows = (json.data || [])
+    .filter((n) => n && n.url && n.title)
+    .map((n) => {
+      const desc = String(n.description || "").trim();
+      const snippet = String(n.snippet || "").trim();
+      const bodyText =
+        desc && snippet && snippet !== desc
+          ? desc + " " + snippet
+          : desc || snippet || "Open the official reference below to read the full verified report.";
+
+      const ents = Array.isArray(n.entities) ? n.entities.slice(0, 3) : [];
+      const tags = ents
+        .map((e) => {
+          const sym = String(e.symbol || e.name || "").trim();
+          if (!sym) return "";
+          const s = typeof e.sentiment_score === "number" ? e.sentiment_score : null;
+          const tone = s === null ? "" : s > 0.15 ? " (Positive)" : s < -0.15 ? " (Negative)" : " (Neutral)";
+          return sym + tone;
+        })
+        .filter(Boolean)
+        .join(" • ");
+
+      return {
+        title: String(n.title).trim(),
+        summary: desc || snippet,
+        analysis: bodyText.slice(0, 520),
+        related_symbols: tags || "General Market",
+        url: String(n.url).trim(),
+        source: n.source ? String(n.source).trim() : "Marketaux",
+        published_at: n.published_at || new Date().toISOString(),
+      };
+    });
+
+  await upsertRows("radar_news", "url", rows);
+  console.log("News upserted with analysis: " + rows.length);
+}
+
+await syncAllStocks();
+await syncIpoTrackers();
+await syncNews();
