@@ -116,7 +116,7 @@
             background: var(--surface); border: 1px solid var(--border);
             color: #cbd5e1; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
         }
-        .pill.active { background: var(--green); color: #020617; border-color: var(--green); }
+        .pill.active { background: #00d09c; color: #020617; border-color: #00d09c; }
         .cards-grid {
             display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 14px;
         }
@@ -163,9 +163,7 @@
             display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
             font-size: 11.5px; color: var(--muted);
         }
-        .doc-link {
-            color: #38bdf8; font-weight: 700;
-        }
+        .doc-link { color: #38bdf8; font-weight: 700; }
         .calc-grid {
             display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 12px;
         }
@@ -327,6 +325,14 @@
     </footer>
 
     <script>
+        window.addEventListener("error", function (ev) {
+            var el = document.getElementById("feedStatus");
+            if (el) {
+                el.textContent = "JS: " + String(ev.message || "Error").slice(0, 28);
+                el.className = "stat-val err";
+            }
+        });
+
         const RAW_SUPABASE_URL = "https://rfjyvrreuqnlyfsjhftp.supabase.co".trim();
         const SUPABASE_URL = RAW_SUPABASE_URL.endsWith("/")
             ? RAW_SUPABASE_URL.slice(0, -1)
@@ -366,17 +372,16 @@
         }
 
         function parseMovePct(item) {
-    if (typeof item.change_pct === "number" && !Number.isNaN(item.change_pct)) {
-        return item.change_pct;
-    }
-    const raw = String(item.est_listing || "");
-    const pctIdx = raw.indexOf("%");
-    if (pctIdx === -1) return null;
-    const before = raw.slice(0, pctIdx).trim().split(" ").pop();
-    const num = parseFloat(before);
-    return Number.isNaN(num) ? null : num;
-}
-
+            if (typeof item.change_pct === "number" && !Number.isNaN(item.change_pct)) {
+                return item.change_pct;
+            }
+            const raw = String(item.est_listing || "");
+            const pctIdx = raw.indexOf("%");
+            if (pctIdx === -1) return null;
+            const before = raw.slice(0, pctIdx).trim().split(" ").pop();
+            const num = parseFloat(before);
+            return Number.isNaN(num) ? null : num;
+        }
 
         function calculateGain() {
             const p = parseFloat(document.getElementById("calcPrice").value) || 0;
@@ -427,4 +432,262 @@
             }).slice(0, 4);
 
             if (!posNews.length) {
-                box.innerHTML = '<div class="card" style="grid
+                box.innerHTML = '<div class="card" style="grid-column:1/-1;font-size:12.5px;color:#94a3b8;">Positive-sentiment stocks extracted from verified news reports appear here with source links.</div>';
+                return;
+            }
+
+            box.innerHTML = posNews.map(function (n) {
+                return (
+                    '<a class="card" href="' + safeUrl(n.url) + '" target="_blank" rel="noopener noreferrer">' +
+                        '<div class="meta ok">' + esc(n.related_symbols) + '</div>' +
+                        '<div style="font-size:12.5px;font-weight:700;margin-top:4px;">' + esc(n.title).slice(0, 82) + '</div>' +
+                        '<div style="font-size:11px;color:#94a3b8;margin-top:6px;">Source: ' + esc(n.source) + ' →</div>' +
+                    '</a>'
+                );
+            }).join("");
+        }
+
+        function renderCards() {
+            const grid = document.getElementById("radarGrid");
+            const query = document.getElementById("searchInput").value.trim().toLowerCase();
+            const filtered = marketData.filter(function (item) {
+                const mMatch = currentMarket === "ALL" || item.market === currentMarket;
+                const tMatch = currentType === "ALL" || item.asset_type === currentType;
+                const wMatch = !showWatchlistOnly || watchlist.includes(item.id);
+                const sMatch =
+                    String(item.name || "").toLowerCase().includes(query) ||
+                    String(item.symbol || "").toLowerCase().includes(query) ||
+                    String(item.exchange || "").toLowerCase().includes(query) ||
+                    String(item.market || "").toLowerCase().includes(query);
+                return mMatch && tMatch && wMatch && sMatch;
+            });
+
+            document.getElementById("visibleCount").textContent =
+                filtered.length + (filtered.length === 1 ? " Item" : " Items");
+
+            if (!filtered.length) {
+                grid.innerHTML =
+                    '<div class="card" style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:13px;">No matching entries found for this filter yet.</div>';
+                return;
+            }
+
+            grid.innerHTML = filtered.map(function (item) {
+                const starred = watchlist.includes(item.id);
+                const isIpo = item.asset_type === "IPO";
+                const cur = esc(item.currency || "$");
+                const priceText = item.price_band && item.price_band !== "TBA" ? cur + esc(item.price_band) : "TBA";
+                const dateLine = isIpo && (item.open_date || item.close_date)
+                    ? "Open: " + esc(item.open_date || "TBA") + " • Close: " + esc(item.close_date || "TBA")
+                    : esc(item.event_date || item.source_name);
+
+                const subHtml = isIpo
+                    ? '<div class="sub-grid">' +
+                          '<div class="sub-cell"><span>QIB</span><strong>' + esc(item.qib_sub || "TBA") + '</strong></div>' +
+                          '<div class="sub-cell"><span>NII</span><strong>' + esc(item.nii_sub || "TBA") + '</strong></div>' +
+                          '<div class="sub-cell"><span>Retail</span><strong>' + esc(item.retail_sub || "TBA") + '</strong></div>' +
+                      '</div>'
+                    : "";
+
+                const gmpHtml = isIpo && typeof item.gmp_value === "number"
+                    ? '<div class="gmp-pill">GMP: ' + cur + esc(item.gmp_value) + ' (Unofficial Estimate)</div>'
+                    : "";
+
+                const docHref = safeUrl(item.drhp_url || item.doc_url);
+
+                return (
+                    '<article class="card item-card" data-id="' + esc(item.id) + '">' +
+                        '<div class="item-top">' +
+                            '<div style="min-width:0;">' +
+                                '<div class="meta">' + esc(item.market) + ' • ' + esc(item.exchange) + ' • ' + esc(item.asset_type) + '</div>' +
+                                '<h3 class="item-title">' + esc(item.name) + '</h3>' +
+                            '</div>' +
+                            '<button type="button" class="star-btn ' + (starred ? "starred" : "") + '" data-star-id="' + esc(item.id) + '">' +
+                                (starred ? "★" : "☆") +
+                            '</button>' +
+                        '</div>' +
+                        '<div class="price-box">' +
+                            '<div>' +
+                                '<span>' + (isIpo ? "Price Band" : "Last Price") + '</span>' +
+                                '<strong>' + priceText + (isIpo && item.lot_size ? " (" + esc(item.lot_size) + " sh)" : "") + '</strong>' +
+                            '</div>' +
+                            '<div>' +
+                                '<span>' + (isIpo ? "Issue Status" : "Daily Move") + '</span>' +
+                                '<strong class="ok">' + esc(item.est_listing || "TRACKING") + '</strong>' +
+                            '</div>' +
+                        '</div>' +
+                        subHtml +
+                        gmpHtml +
+                        '<div class="item-foot">' +
+                            '<span>' + dateLine + '</span>' +
+                            '<a class="doc-link" href="' + docHref + '" target="_blank" rel="noopener noreferrer" data-doc-link="1">' + (isIpo ? "SEBI / DRHP →" : "Filing →") + '</a>' +
+                        '</div>' +
+                    '</article>'
+                );
+            }).join("");
+        }
+
+        function renderNews() {
+            const grid = document.getElementById("newsGrid");
+            document.getElementById("newsCount").textContent =
+                newsData.length + (newsData.length === 1 ? " Story" : " Stories");
+
+            if (!newsData.length) {
+                grid.innerHTML =
+                    '<div class="card" style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:13px;">Run GitHub Actions sync to load Marketaux verified reports.</div>';
+                return;
+            }
+
+            grid.innerHTML = newsData.map(function (n) {
+                const pub = n.published_at
+                    ? new Date(n.published_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+                    : "";
+                const mainText = n.analysis || n.summary || "Open the original reference link below for full verified details.";
+                const tagText = n.related_symbols || "General Market";
+                return (
+                    '<article class="card item-card" style="cursor:default;">' +
+                        '<div class="meta ok">' + esc(tagText) + '</div>' +
+                        '<h3 class="item-title">' + esc(n.title) + '</h3>' +
+                        '<p style="margin:0;font-size:12.5px;color:#cbd5e1;line-height:1.55;">' + esc(mainText) + '</p>' +
+                        '<div class="item-foot">' +
+                            '<span>Reference: <strong style="color:#e2e8f0;">' + esc(n.source) + '</strong>' + (pub ? ' • ' + esc(pub) : '') + '</span>' +
+                            '<a class="ok" style="font-weight:700;" href="' + safeUrl(n.url) + '" target="_blank" rel="noopener noreferrer">Source Link →</a>' +
+                        '</div>' +
+                    '</article>'
+                );
+            }).join("");
+        }
+
+        function openDetails(id) {
+            const item = marketData.find(function (x) { return String(x.id) === String(id); });
+            if (!item) return;
+            const cur = esc(item.currency || "$");
+            const docHref = safeUrl(item.drhp_url || item.doc_url);
+            document.getElementById("modalContent").innerHTML =
+                '<div class="meta ok">' + esc(item.market) + ' • ' + esc(item.exchange) + ' • ' + esc(item.asset_type) + '</div>' +
+                '<h2 style="margin:4px 0 6px;font-size:20px;">' + esc(item.name) + ' (' + esc(item.symbol) + ')</h2>' +
+                '<p style="margin:0 0 14px;font-size:12px;color:#94a3b8;">Source: ' + esc(item.source_name) + ' • Open: ' + esc(item.open_date || "TBA") + ' • Close: ' + esc(item.close_date || "TBA") + '</p>' +
+                '<div class="price-box" style="margin-bottom:10px;">' +
+                    '<div><span>Price / Band</span><strong>' + cur + esc(item.price_band || "TBA") + '</strong></div>' +
+                    '<div><span>Lot Size</span><strong>' + esc(item.lot_size || "TBA") + '</strong></div>' +
+                '</div>' +
+                '<div class="sub-grid">' +
+                    '<div class="sub-cell"><span>QIB</span><strong>' + esc(item.qib_sub || "TBA") + '</strong></div>' +
+                    '<div class="sub-cell"><span>NII</span><strong>' + esc(item.nii_sub || "TBA") + '</strong></div>' +
+                    '<div class="sub-cell"><span>Retail</span><strong>' + esc(item.retail_sub || "TBA") + '</strong></div>' +
+                '</div>' +
+                '<a class="doc-btn" href="' + docHref + '" target="_blank" rel="noopener noreferrer">Open Official DRHP / Regulator Document →</a>';
+            document.getElementById("detailModal").classList.add("open");
+        }
+
+        function closeModal() {
+            document.getElementById("detailModal").classList.remove("open");
+        }
+
+        async function loadLiveData() {
+            const statusEl = document.getElementById("feedStatus");
+            if (!SUPABASE_URL.startsWith("https://") || SUPABASE_ANON_KEY === "YOUR_SUPABASE_ANON_KEY") {
+                statusEl.textContent = "Add Anon Key";
+                statusEl.className = "stat-val warn";
+                renderTopMovers();
+                renderMomentum();
+                renderCards();
+                renderNews();
+                return;
+            }
+            try {
+                const headers = {
+                    apikey: SUPABASE_ANON_KEY,
+                    Authorization: "Bearer " + SUPABASE_ANON_KEY,
+                };
+                const results = await Promise.all([
+                    fetch(SUPABASE_URL + "/rest/v1/radar_items?select=*&order=updated_at.desc&limit=100", { headers: headers }),
+                    fetch(SUPABASE_URL + "/rest/v1/radar_news?select=*&order=published_at.desc&limit=12", { headers: headers }),
+                ]);
+                if (!results[0].ok) throw new Error("HTTP " + results[0].status);
+                marketData = await results[0].json();
+                newsData = results[1].ok ? await results[1].json() : [];
+                statusEl.textContent = "Live Connected";
+                statusEl.className = "stat-val ok";
+                if (marketData.length > 0 && marketData[0].updated_at) {
+                    const dt = new Date(marketData[0].updated_at);
+                    document.getElementById("lastSync").textContent =
+                        dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+                }
+            } catch (e) {
+                statusEl.textContent = "Err: " + String(e.message || "Sync").slice(0, 22);
+                statusEl.className = "stat-val err";
+            }
+            renderTopMovers();
+            renderMomentum();
+            renderCards();
+            renderNews();
+        }
+
+        document.querySelectorAll(".m-pill").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                currentMarket = btn.getAttribute("data-market");
+                document.querySelectorAll(".m-pill").forEach(function (el) {
+                    el.classList.remove("active");
+                });
+                btn.classList.add("active");
+                renderCards();
+            });
+        });
+
+        document.querySelectorAll(".t-pill").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                currentType = btn.getAttribute("data-type");
+                document.querySelectorAll(".t-pill").forEach(function (el) {
+                    el.classList.remove("active");
+                });
+                btn.classList.add("active");
+                renderCards();
+            });
+        });
+
+        document.getElementById("watchlistBtn").addEventListener("click", function () {
+            showWatchlistOnly = !showWatchlistOnly;
+            this.classList.toggle("active", showWatchlistOnly);
+            renderCards();
+        });
+
+        document.getElementById("searchInput").addEventListener("input", renderCards);
+        document.getElementById("calcPrice").addEventListener("input", calculateGain);
+        document.getElementById("calcGmp").addEventListener("input", calculateGain);
+        document.getElementById("calcQty").addEventListener("input", calculateGain);
+        document.getElementById("closeModalBtn").addEventListener("click", closeModal);
+        document.getElementById("detailModal").addEventListener("click", function (e) {
+            if (e.target === this) closeModal();
+        });
+
+        document.getElementById("topMoversGrid").addEventListener("click", function (e) {
+            const card = e.target.closest("[data-mover-id]");
+            if (card) openDetails(card.getAttribute("data-mover-id"));
+        });
+
+        document.getElementById("radarGrid").addEventListener("click", function (e) {
+            if (e.target.closest("[data-doc-link]")) return;
+            const starBtn = e.target.closest("[data-star-id]");
+            if (starBtn) {
+                e.stopPropagation();
+                const rawId = starBtn.getAttribute("data-star-id");
+                const found = marketData.find(function (x) { return String(x.id) === String(rawId); });
+                const key = found ? found.id : rawId;
+                watchlist = watchlist.includes(key)
+                    ? watchlist.filter(function (x) { return x !== key; })
+                    : watchlist.concat([key]);
+                try { localStorage.setItem("gsr_watchlist", JSON.stringify(watchlist)); } catch (err) {}
+                document.getElementById("watchCount").textContent = watchlist.length;
+                renderCards();
+                return;
+            }
+            const card = e.target.closest("[data-id]");
+            if (card) openDetails(card.getAttribute("data-id"));
+        });
+
+        document.getElementById("watchCount").textContent = watchlist.length;
+        calculateGain();
+        loadLiveData();
+    </script>
+</body>
+</html>
