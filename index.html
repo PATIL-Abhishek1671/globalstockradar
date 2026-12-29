@@ -109,7 +109,7 @@
             background: var(--surface); border: 1px solid var(--border);
             color: #cbd5e1; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
         }
-        .pill.active { background: var(--accent); color: #052e16; border-color: var(--accent); }
+        .pill.active { background: #10b981; color: #020617; border-color: #10b981; }
         .cards-grid {
             display: grid;
             grid-template-columns: repeat(1, minmax(0, 1fr));
@@ -138,9 +138,12 @@
         }
         .price-box span { display: block; font-size: 11px; color: var(--muted); }
         .price-box strong { display: block; font-size: 14px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+        .sub-note { font-size: 11px; color: var(--amber); font-weight: 700; }
+        .news-body { margin: 0; font-size: 12.5px; color: #cbd5e1; line-height: 1.55; }
         .item-foot {
             margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border);
-            display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted);
+            display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+            font-size: 12px; color: var(--muted);
         }
         .sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
         .sec-head h2 { margin: 0; font-size: 17px; font-weight: 800; }
@@ -246,8 +249,8 @@
 
         <section>
             <div class="sec-head" style="margin-bottom: 12px;">
-                <h2>Latest Verified Market News</h2>
-                <span>Auto-synced via Marketaux</span>
+                <h2>Verified Market News &amp; Analysis</h2>
+                <span>Key summary with original source reference</span>
             </div>
             <div id="newsGrid" class="cards-grid"></div>
         </section>
@@ -287,11 +290,11 @@
 
     <footer>
         <p style="color:#e2e8f0;font-weight:700;margin:0 0 6px;">GlobalStockRadar &copy; 2026–2027</p>
-        <p style="max-width:720px;margin:0 auto;">Disclaimer: Market data and news headlines are aggregated for educational and informational purposes only and do not constitute registered investment advice. Always verify official filings (SEC, SEBI, Exchanges) before investing.</p>
+        <p style="max-width:720px;margin:0 auto;">Disclaimer: Market data and news summaries are aggregated for educational and informational purposes only and do not constitute registered investment advice. Always verify official filings (SEC, SEBI, Exchanges) before investing.</p>
     </footer>
 
     <script>
-        const RAW_SUPABASE_URL = "https://rfjyvrreuqnlyfsjhftp.supabase.co".trim();
+        const RAW_SUPABASE_URL = "https://rfjyvrreuqnlyfsjhftp.supabase.co";
         const SUPABASE_URL = RAW_SUPABASE_URL.endsWith("/")
             ? RAW_SUPABASE_URL.slice(0, -1)
             : RAW_SUPABASE_URL;
@@ -370,6 +373,9 @@
                 const priceText = item.price_band && item.price_band !== "TBA"
                     ? esc(item.currency || "$") + esc(item.price_band)
                     : "TBA";
+                const subHtml = item.subscription_status
+                    ? '<div class="sub-note">Subscription: ' + esc(item.subscription_status) + '</div>'
+                    : "";
                 return (
                     '<article class="card item-card" data-id="' + esc(item.id) + '">' +
                         '<div class="item-top">' +
@@ -391,6 +397,7 @@
                                 '<strong class="ok">' + esc(item.est_listing || "TRACKING") + '</strong>' +
                             '</div>' +
                         '</div>' +
+                        subHtml +
                         '<div class="item-foot">' +
                             '<span>' + esc(item.event_date || item.source_name) + '</span>' +
                             '<strong class="ok">Details &amp; Docs →</strong>' +
@@ -407,18 +414,26 @@
 
             if (!newsData.length) {
                 grid.innerHTML =
-                    '<div class="card" style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:13px;">Run GitHub Actions sync to load Marketaux headlines.</div>';
+                    '<div class="card" style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:13px;">Run GitHub Actions sync to load Marketaux verified reports.</div>';
                 return;
             }
 
             grid.innerHTML = newsData.map(function (n) {
+                const pub = n.published_at
+                    ? new Date(n.published_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+                    : "";
+                const mainText = n.analysis || n.summary || "Open the original reference link below for full verified details.";
+                const tagText = n.related_symbols || "General Market";
                 return (
-                    '<a class="card item-card" href="' + safeUrl(n.url) + '" target="_blank" rel="noopener noreferrer">' +
-                        '<div class="meta warn">' + esc(n.source) + '</div>' +
+                    '<article class="card item-card" style="cursor:default;">' +
+                        '<div class="meta ok">' + esc(tagText) + '</div>' +
                         '<h3 class="item-title">' + esc(n.title) + '</h3>' +
-                        '<p style="margin:0;font-size:12px;color:#94a3b8;">' + esc(n.summary || "") + '</p>' +
-                        '<div class="item-foot"><span>Verified source</span><strong class="ok">Read →</strong></div>' +
-                    '</a>'
+                        '<p class="news-body">' + esc(mainText) + '</p>' +
+                        '<div class="item-foot">' +
+                            '<span>Reference: <strong style="color:#e2e8f0;">' + esc(n.source) + '</strong>' + (pub ? ' • ' + esc(pub) : '') + '</span>' +
+                            '<a class="ok" style="font-weight:700;" href="' + safeUrl(n.url) + '" target="_blank" rel="noopener noreferrer">Source Link →</a>' +
+                        '</div>' +
+                    '</article>'
                 );
             }).join("");
         }
@@ -457,7 +472,7 @@
                     Authorization: "Bearer " + SUPABASE_ANON_KEY,
                 };
                 const results = await Promise.all([
-                    fetch(SUPABASE_URL + "/rest/v1/radar_items?select=*&order=updated_at.desc&limit=80", { headers: headers }),
+                    fetch(SUPABASE_URL + "/rest/v1/radar_items?select=*&order=updated_at.desc&limit=100", { headers: headers }),
                     fetch(SUPABASE_URL + "/rest/v1/radar_news?select=*&order=published_at.desc&limit=9", { headers: headers }),
                 ]);
                 if (!results[0].ok) throw new Error("HTTP " + results[0].status);
