@@ -3,29 +3,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>GlobalStockRadar | Live Global IPO &amp; Stock Intelligence</title>
+    <title>GlobalStockRadar | Top Movers, Live IPOs &amp; Verified News</title>
     <style>
         *, *::before, *::after { box-sizing: border-box; }
         :root {
-            --bg: #060913;
+            --bg: #070b14;
             --surface: #0f172a;
-            --surface-soft: #090e1c;
-            --border: rgba(148, 163, 184, 0.18);
+            --soft: #090f1d;
+            --border: rgba(148, 163, 184, 0.16);
             --text: #f8fafc;
             --muted: #94a3b8;
-            --accent: #10b981;
-            --accent-soft: rgba(16, 185, 129, 0.14);
+            --green: #00d09c;
+            --green-soft: rgba(0, 208, 156, 0.13);
             --amber: #fbbf24;
-            --danger: #f43f5e;
+            --red: #f43f5e;
         }
         html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            overflow-x: hidden;
+            margin: 0; padding: 0; width: 100%; overflow-x: hidden;
             background:
-                radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.14), transparent 36%),
-                radial-gradient(circle at 88% 20%, rgba(59, 130, 246, 0.12), transparent 38%),
+                radial-gradient(circle at 10% 8%, rgba(0, 208, 156, 0.13), transparent 34%),
+                radial-gradient(circle at 90% 18%, rgba(56, 189, 248, 0.10), transparent 36%),
                 var(--bg);
             color: var(--text);
             font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -36,16 +33,13 @@
         .wrap { max-width: 1220px; margin: 0 auto; padding: 0 16px; }
         .topbar {
             position: sticky; top: 0; z-index: 30;
-            background: rgba(6, 9, 19, 0.92);
+            background: rgba(7, 11, 20, 0.94);
             backdrop-filter: blur(12px);
             border-bottom: 1px solid var(--border);
             padding: 12px 0;
         }
         .nav-grid {
-            display: grid;
-            grid-template-columns: 1fr auto;
-            gap: 10px;
-            align-items: center;
+            display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center;
         }
         @media (min-width: 760px) {
             .nav-grid { grid-template-columns: auto minmax(260px, 430px) auto; gap: 16px; }
@@ -55,12 +49,12 @@
         .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
         .logo {
             width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
-            background: linear-gradient(135deg, #34d399, #06b6d4);
-            color: #052e16; font-weight: 900; font-size: 15px;
+            background: linear-gradient(135deg, #00d09c, #38bdf8);
+            color: #022c22; font-weight: 900; font-size: 14px;
             display: flex; align-items: center; justify-content: center;
         }
         .brand h1 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
-        .brand h1 span { color: var(--accent); }
+        .brand h1 span { color: var(--green); }
         .brand p { margin: 0; font-size: 11px; color: var(--muted); }
         .search-box { grid-column: 1 / -1; }
         .search-box input {
@@ -68,7 +62,7 @@
             border-radius: 12px; border: 1px solid var(--border);
             background: var(--surface); font-size: 13px; outline: none;
         }
-        .search-box input:focus { border-color: var(--accent); }
+        .search-box input:focus { border-color: var(--green); }
         .watch-btn {
             min-height: 42px; padding: 0 14px; border-radius: 12px;
             background: var(--surface); border: 1px solid var(--border);
@@ -80,26 +74,39 @@
             background: #1e293b; color: var(--amber); padding: 2px 7px;
             border-radius: 8px; font-variant-numeric: tabular-nums;
         }
-        main { padding: 20px 0 36px; display: flex; flex-direction: column; gap: 22px; }
-        .stats {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 12px;
-        }
-        @media (min-width: 900px) {
-            .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-        }
+        main { padding: 20px 0 40px; display: flex; flex-direction: column; gap: 26px; }
         .card {
-            background: rgba(15, 23, 42, 0.86);
+            background: rgba(15, 23, 42, 0.88);
             border: 1px solid var(--border);
             border-radius: 16px;
             padding: 15px;
         }
+        .stats {
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+        }
+        @media (min-width: 900px) {
+            .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        }
         .stat-label { font-size: 11px; color: var(--muted); margin: 0 0 3px; }
         .stat-val { font-size: 15px; font-weight: 800; margin: 0; font-variant-numeric: tabular-nums; }
-        .ok { color: var(--accent); }
+        .ok { color: var(--green); }
         .warn { color: var(--amber); }
-        .err { color: var(--danger); }
+        .err { color: var(--red); }
+        .sec-head {
+            display: flex; justify-content: space-between; align-items: baseline;
+            gap: 8px; flex-wrap: wrap; margin-bottom: 12px;
+        }
+        .sec-head h2 { margin: 0; font-size: 17px; font-weight: 800; }
+        .sec-head span { font-size: 11.5px; color: var(--muted); }
+        .strip {
+            display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 10px;
+        }
+        @media (min-width: 600px) { .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (min-width: 1020px) { .strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+        .mover-card {
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            padding: 13px 14px;
+        }
         .filters {
             display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center;
         }
@@ -109,52 +116,63 @@
             background: var(--surface); border: 1px solid var(--border);
             color: #cbd5e1; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
         }
-        .pill.active { background: #10b981; color: #020617; border-color: #10b981; }
+        .pill.active { background: var(--green); color: #020617; border-color: var(--green); }
         .cards-grid {
-            display: grid;
-            grid-template-columns: repeat(1, minmax(0, 1fr));
-            gap: 14px;
+            display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 14px;
         }
         @media (min-width: 640px) { .cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         @media (min-width: 1080px) { .cards-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
         .item-card {
-            display: flex; flex-direction: column; gap: 12px; cursor: pointer;
+            display: flex; flex-direction: column; gap: 11px; cursor: pointer;
             transition: border-color 0.2s ease, transform 0.2s ease;
         }
-        .item-card:hover { border-color: rgba(16, 185, 129, 0.55); transform: translateY(-2px); }
+        .item-card:hover { border-color: rgba(0, 208, 156, 0.55); transform: translateY(-2px); }
         .item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
         .meta { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
         .item-title { margin: 2px 0 0; font-size: 15px; font-weight: 700; word-break: break-word; }
         .star-btn {
             width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
-            background: var(--surface-soft); border: 1px solid var(--border);
+            background: var(--soft); border: 1px solid var(--border);
             color: var(--muted); cursor: pointer; font-size: 14px;
         }
         .star-btn.starred { color: var(--amber); border-color: rgba(251, 191, 36, 0.45); }
         .price-box {
-            display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
-            background: var(--surface-soft); border: 1px solid var(--border);
+            display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+            background: var(--soft); border: 1px solid var(--border);
             border-radius: 12px; padding: 10px 12px;
         }
-        .price-box span { display: block; font-size: 11px; color: var(--muted); }
-        .price-box strong { display: block; font-size: 14px; font-variant-numeric: tabular-nums; margin-top: 2px; }
-        .sub-note { font-size: 11px; color: var(--amber); font-weight: 700; }
-        .news-body { margin: 0; font-size: 12.5px; color: #cbd5e1; line-height: 1.55; }
+        .price-box span { display: block; font-size: 10.5px; color: var(--muted); }
+        .price-box strong { display: block; font-size: 13.5px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+        .sub-grid {
+            display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+        }
+        .sub-cell {
+            background: var(--soft); border: 1px solid var(--border);
+            border-radius: 10px; padding: 7px 8px; text-align: center;
+        }
+        .sub-cell span { display: block; font-size: 10px; color: var(--muted); }
+        .sub-cell strong { display: block; font-size: 12px; color: var(--amber); font-variant-numeric: tabular-nums; }
+        .gmp-pill {
+            display: inline-flex; align-items: center; gap: 6px;
+            background: var(--green-soft); border: 1px solid rgba(0, 208, 156, 0.35);
+            color: var(--green); border-radius: 9px; padding: 5px 9px;
+            font-size: 11px; font-weight: 700; width: fit-content;
+        }
         .item-foot {
             margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border);
             display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-            font-size: 12px; color: var(--muted);
+            font-size: 11.5px; color: var(--muted);
         }
-        .sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-        .sec-head h2 { margin: 0; font-size: 17px; font-weight: 800; }
-        .sec-head span { font-size: 12px; color: var(--muted); }
+        .doc-link {
+            color: #38bdf8; font-weight: 700;
+        }
         .calc-grid {
-            display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 12px; margin-top: 12px;
+            display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 12px;
         }
         @media (min-width: 640px) { .calc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         @media (min-width: 960px) { .calc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
         .field {
-            display: block; background: var(--surface-soft); border: 1px solid var(--border);
+            display: block; background: var(--soft); border: 1px solid var(--border);
             border-radius: 12px; padding: 10px 12px;
         }
         .field span { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
@@ -163,25 +181,26 @@
             font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums;
         }
         .calc-out {
-            background: var(--accent-soft); border: 1px solid rgba(16, 185, 129, 0.45);
+            background: var(--green-soft); border: 1px solid rgba(0, 208, 156, 0.45);
             border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; justify-content: center;
         }
         .modal-bg {
-            position: fixed; inset: 0; background: rgba(0, 0, 0, 0.8);
+            position: fixed; inset: 0; background: rgba(0, 0, 0, 0.82);
             display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
         }
         .modal-bg.open { display: flex; }
         .modal-card {
             background: var(--surface); border: 1px solid var(--border);
-            border-radius: 18px; width: 100%; max-width: 560px; padding: 20px; position: relative;
+            border-radius: 18px; width: 100%; max-width: 580px; padding: 20px; position: relative;
+            max-height: 88vh; overflow-y: auto;
         }
         .close-btn {
             position: absolute; top: 14px; right: 14px; width: 32px; height: 32px;
             border-radius: 50%; border: 1px solid var(--border); background: #1e293b; cursor: pointer;
         }
         .doc-btn {
-            display: inline-block; margin-top: 14px; padding: 10px 16px; border-radius: 12px;
-            background: #2563eb; color: #fff; font-size: 12px; font-weight: 700;
+            display: inline-block; margin-top: 14px; margin-right: 8px; padding: 10px 15px;
+            border-radius: 11px; background: #2563eb; color: #fff; font-size: 12px; font-weight: 700;
         }
         footer {
             border-top: 1px solid var(--border); background: #03060c;
@@ -196,17 +215,15 @@
                 <div class="logo">GSR</div>
                 <div>
                     <h1>GlobalStock<span>Radar</span></h1>
-                    <p>Global IPO &amp; Listed Stock Tracker</p>
+                    <p>Top Movers • Live IPO Desk • Verified News</p>
                 </div>
             </a>
-
             <button type="button" id="watchlistBtn" class="watch-btn">
                 <span>★ Watchlist</span>
                 <span class="badge-num" id="watchCount">0</span>
             </button>
-
             <div class="search-box">
-                <input type="search" id="searchInput" placeholder="Search company, ticker, NSE, NASDAQ...">
+                <input type="search" id="searchInput" placeholder="Search stock, IPO, NSE, NASDAQ, LSE...">
             </div>
         </div>
     </header>
@@ -218,17 +235,33 @@
                 <p class="stat-val ok" id="feedStatus">Connecting...</p>
             </div>
             <div class="card">
-                <p class="stat-label">Visible Entries</p>
+                <p class="stat-label">Tracked Assets</p>
                 <p class="stat-val" id="visibleCount">0 Items</p>
             </div>
             <div class="card">
-                <p class="stat-label">News Articles</p>
+                <p class="stat-label">Verified Stories</p>
                 <p class="stat-val" id="newsCount">0 Stories</p>
             </div>
             <div class="card">
                 <p class="stat-label">Last Synced</p>
                 <p class="stat-val" id="lastSync">--</p>
             </div>
+        </section>
+
+        <section>
+            <div class="sec-head">
+                <h2>Top Performers Snapshot</h2>
+                <span>Ranked from verified synced price moves</span>
+            </div>
+            <div id="topMoversGrid" class="strip"></div>
+        </section>
+
+        <section>
+            <div class="sec-head">
+                <h2>News Momentum Watchlist</h2>
+                <span>Stocks tagged Positive in verified reports (not a price guarantee)</span>
+            </div>
+            <div id="momentumGrid" class="strip"></div>
         </section>
 
         <section class="filters">
@@ -240,15 +273,15 @@
             </div>
             <div class="pill-row">
                 <button type="button" class="pill t-pill active" data-type="ALL">All</button>
-                <button type="button" class="pill t-pill" data-type="IPO">IPOs</button>
-                <button type="button" class="pill t-pill" data-type="STOCK">Listed</button>
+                <button type="button" class="pill t-pill" data-type="IPO">IPOs &amp; GMP</button>
+                <button type="button" class="pill t-pill" data-type="STOCK">Listed Stocks</button>
             </div>
         </section>
 
         <section id="radarGrid" class="cards-grid"></section>
 
         <section>
-            <div class="sec-head" style="margin-bottom: 12px;">
+            <div class="sec-head">
                 <h2>Verified Market News &amp; Analysis</h2>
                 <span>Key summary with original source reference</span>
             </div>
@@ -258,7 +291,7 @@
         <section class="card">
             <div class="sec-head">
                 <h2>Listing &amp; Profit Estimator</h2>
-                <span>Works across $, ₹, €, £</span>
+                <span>GMP is an unofficial market estimate ($, ₹, €, £)</span>
             </div>
             <div class="calc-grid">
                 <label class="field">
@@ -290,15 +323,15 @@
 
     <footer>
         <p style="color:#e2e8f0;font-weight:700;margin:0 0 6px;">GlobalStockRadar &copy; 2026–2027</p>
-        <p style="max-width:720px;margin:0 auto;">Disclaimer: Market data and news summaries are aggregated for educational and informational purposes only and do not constitute registered investment advice. Always verify official filings (SEC, SEBI, Exchanges) before investing.</p>
+        <p style="max-width:740px;margin:0 auto;">Disclaimer: All prices, news sentiment tags, and unofficial GMP figures are strictly educational and informational, not registered investment advice. Always verify official DRHP/RHP and exchange filings (SEBI, NSE, BSE, SEC, ESMA) before investing.</p>
     </footer>
 
     <script>
-        const RAW_SUPABASE_URL = "https://rfjyvrreuqnlyfsjhftp.supabase.co";
+        const RAW_SUPABASE_URL = "YOUR_SUPABASE_URL".trim();
         const SUPABASE_URL = RAW_SUPABASE_URL.endsWith("/")
             ? RAW_SUPABASE_URL.slice(0, -1)
             : RAW_SUPABASE_URL;
-        const SUPABASE_ANON_KEY = "sb_publishable_dr_Lbfyz9zw5DR1QONRAgQ_Fz2dts-b".trim();
+        const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY".trim();
 
         let marketData = [];
         let newsData = [];
@@ -314,8 +347,8 @@
             watchlist = [];
         }
 
-        function esc(value) {
-            return String(value == null ? "" : value)
+        function esc(v) {
+            return String(v == null ? "" : v)
                 .replaceAll("&", "&amp;")
                 .replaceAll("<", "&lt;")
                 .replaceAll(">", "&gt;")
@@ -332,228 +365,62 @@
             }
         }
 
+        function parseMovePct(item) {
+            if (typeof item.change_pct === "number" && !Number.isNaN(item.change_pct)) {
+                return item.change_pct;
+            }
+            const raw = String(item.est_listing || "");
+            const m = raw.match(/([+-]?\d+(?:\.\d+)?)\s*%/);
+            return m ? parseFloat(m[1]) : null;
+        }
+
         function calculateGain() {
             const p = parseFloat(document.getElementById("calcPrice").value) || 0;
             const g = parseFloat(document.getElementById("calcGmp").value) || 0;
             const q = parseFloat(document.getElementById("calcQty").value) || 0;
             const pct = p > 0 ? ((g / p) * 100).toFixed(1) : "0.0";
             const total = g * q;
-            const gSign = g >= 0 ? "+" : "";
-            const tSign = total >= 0 ? "+" : "";
             document.getElementById("calcResult").textContent =
-                (p + g) + " (" + gSign + pct + "%) • " + tSign + total.toLocaleString();
+                (p + g) + " (" + (g >= 0 ? "+" : "") + pct + "%) • " + (total >= 0 ? "+" : "") + total.toLocaleString();
         }
 
-        function renderCards() {
-            const grid = document.getElementById("radarGrid");
-            const query = document.getElementById("searchInput").value.trim().toLowerCase();
-            const filtered = marketData.filter(function (item) {
-                const mMatch = currentMarket === "ALL" || item.market === currentMarket;
-                const tMatch = currentType === "ALL" || item.asset_type === currentType;
-                const wMatch = !showWatchlistOnly || watchlist.includes(item.id);
-                const sMatch =
-                    String(item.name || "").toLowerCase().includes(query) ||
-                    String(item.symbol || "").toLowerCase().includes(query) ||
-                    String(item.exchange || "").toLowerCase().includes(query) ||
-                    String(item.market || "").toLowerCase().includes(query);
-                return mMatch && tMatch && wMatch && sMatch;
-            });
+        function renderTopMovers() {
+            const box = document.getElementById("topMoversGrid");
+            const ranked = marketData
+                .filter(function (x) { return x.asset_type === "STOCK"; })
+                .map(function (x) { return { item: x, pct: parseMovePct(x) }; })
+                .filter(function (x) { return x.pct !== null; })
+                .sort(function (a, b) { return b.pct - a.pct; })
+                .slice(0, 4);
 
-            document.getElementById("visibleCount").textContent =
-                filtered.length + (filtered.length === 1 ? " Item" : " Items");
-
-            if (!filtered.length) {
-                grid.innerHTML =
-                    '<div class="card" style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:13px;">No matching entries found for this filter yet.</div>';
+            if (!ranked.length) {
+                box.innerHTML = '<div class="card" style="grid-column:1/-1;font-size:12.5px;color:#94a3b8;">Verified daily percentage moves will rank here automatically as quotes sync.</div>';
                 return;
             }
 
-            grid.innerHTML = filtered.map(function (item) {
-                const starred = watchlist.includes(item.id);
-                const priceText = item.price_band && item.price_band !== "TBA"
-                    ? esc(item.currency || "$") + esc(item.price_band)
-                    : "TBA";
-                const subHtml = item.subscription_status
-                    ? '<div class="sub-note">Subscription: ' + esc(item.subscription_status) + '</div>'
-                    : "";
+            box.innerHTML = ranked.map(function (entry) {
+                const x = entry.item;
+                const pos = entry.pct >= 0;
                 return (
-                    '<article class="card item-card" data-id="' + esc(item.id) + '">' +
-                        '<div class="item-top">' +
-                            '<div style="min-width:0;">' +
-                                '<div class="meta">' + esc(item.market) + ' • ' + esc(item.exchange) + ' • ' + esc(item.asset_type) + '</div>' +
-                                '<h3 class="item-title">' + esc(item.name) + '</h3>' +
-                            '</div>' +
-                            '<button type="button" class="star-btn ' + (starred ? "starred" : "") + '" data-star-id="' + esc(item.id) + '">' +
-                                (starred ? "★" : "☆") +
-                            '</button>' +
+                    '<div class="card mover-card" style="cursor:pointer;" data-mover-id="' + esc(x.id) + '">' +
+                        '<div style="min-width:0;">' +
+                            '<div class="meta">' + esc(x.market) + ' • ' + esc(x.exchange) + '</div>' +
+                            '<strong style="font-size:14px;">' + esc(x.symbol) + '</strong>' +
                         '</div>' +
-                        '<div class="price-box">' +
-                            '<div>' +
-                                '<span>' + (item.asset_type === "IPO" ? "Offer Price" : "Last Price") + '</span>' +
-                                '<strong>' + priceText + '</strong>' +
-                            '</div>' +
-                            '<div>' +
-                                '<span>' + (item.asset_type === "IPO" ? "Status" : "Daily Move") + '</span>' +
-                                '<strong class="ok">' + esc(item.est_listing || "TRACKING") + '</strong>' +
-                            '</div>' +
+                        '<div style="text-align:right;">' +
+                            '<div style="font-size:13px;font-weight:700;">' + esc(x.currency || "$") + esc(x.price_band || "TBA") + '</div>' +
+                            '<div class="' + (pos ? "ok" : "err") + '" style="font-size:12px;font-weight:800;">' + (pos ? "+" : "") + entry.pct.toFixed(2) + '%</div>' +
                         '</div>' +
-                        subHtml +
-                        '<div class="item-foot">' +
-                            '<span>' + esc(item.event_date || item.source_name) + '</span>' +
-                            '<strong class="ok">Details &amp; Docs →</strong>' +
-                        '</div>' +
-                    '</article>'
+                    '</div>'
                 );
             }).join("");
         }
 
-        function renderNews() {
-            const grid = document.getElementById("newsGrid");
-            document.getElementById("newsCount").textContent =
-                newsData.length + (newsData.length === 1 ? " Story" : " Stories");
+        function renderMomentum() {
+            const box = document.getElementById("momentumGrid");
+            const posNews = newsData.filter(function (n) {
+                return String(n.related_symbols || "").includes("Positive");
+            }).slice(0, 4);
 
-            if (!newsData.length) {
-                grid.innerHTML =
-                    '<div class="card" style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:13px;">Run GitHub Actions sync to load Marketaux verified reports.</div>';
-                return;
-            }
-
-            grid.innerHTML = newsData.map(function (n) {
-                const pub = n.published_at
-                    ? new Date(n.published_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
-                    : "";
-                const mainText = n.analysis || n.summary || "Open the original reference link below for full verified details.";
-                const tagText = n.related_symbols || "General Market";
-                return (
-                    '<article class="card item-card" style="cursor:default;">' +
-                        '<div class="meta ok">' + esc(tagText) + '</div>' +
-                        '<h3 class="item-title">' + esc(n.title) + '</h3>' +
-                        '<p class="news-body">' + esc(mainText) + '</p>' +
-                        '<div class="item-foot">' +
-                            '<span>Reference: <strong style="color:#e2e8f0;">' + esc(n.source) + '</strong>' + (pub ? ' • ' + esc(pub) : '') + '</span>' +
-                            '<a class="ok" style="font-weight:700;" href="' + safeUrl(n.url) + '" target="_blank" rel="noopener noreferrer">Source Link →</a>' +
-                        '</div>' +
-                    '</article>'
-                );
-            }).join("");
-        }
-
-        function openDetails(id) {
-            const item = marketData.find(function (x) { return String(x.id) === String(id); });
-            if (!item) return;
-            document.getElementById("modalContent").innerHTML =
-                '<div class="meta ok">' + esc(item.market) + ' • ' + esc(item.exchange) + ' • ' + esc(item.asset_type) + '</div>' +
-                '<h2 style="margin:4px 0 6px;font-size:20px;">' + esc(item.name) + ' (' + esc(item.symbol) + ')</h2>' +
-                '<p style="margin:0 0 14px;font-size:12px;color:#94a3b8;">Source: ' + esc(item.source_name) + ' • ' + esc(item.event_date || "") + '</p>' +
-                '<div class="price-box">' +
-                    '<div><span>Price / Band</span><strong>' + esc(item.currency || "$") + esc(item.price_band || "TBA") + '</strong></div>' +
-                    '<div><span>Status / Move</span><strong class="ok">' + esc(item.est_listing || "TRACKING") + '</strong></div>' +
-                '</div>' +
-                '<a class="doc-btn" href="' + safeUrl(item.doc_url) + '" target="_blank" rel="noopener noreferrer">Open Official Regulator Filing →</a>';
-            document.getElementById("detailModal").classList.add("open");
-        }
-
-        function closeModal() {
-            document.getElementById("detailModal").classList.remove("open");
-        }
-
-        async function loadLiveData() {
-            const statusEl = document.getElementById("feedStatus");
-            if (!SUPABASE_URL.startsWith("https://") || SUPABASE_ANON_KEY === "YOUR_SUPABASE_ANON_KEY") {
-                statusEl.textContent = "Add Anon Key";
-                statusEl.className = "stat-val warn";
-                renderCards();
-                renderNews();
-                return;
-            }
-            try {
-                const headers = {
-                    apikey: SUPABASE_ANON_KEY,
-                    Authorization: "Bearer " + SUPABASE_ANON_KEY,
-                };
-                const results = await Promise.all([
-                    fetch(SUPABASE_URL + "/rest/v1/radar_items?select=*&order=updated_at.desc&limit=100", { headers: headers }),
-                    fetch(SUPABASE_URL + "/rest/v1/radar_news?select=*&order=published_at.desc&limit=9", { headers: headers }),
-                ]);
-                if (!results[0].ok) throw new Error("HTTP " + results[0].status);
-                marketData = await results[0].json();
-                newsData = results[1].ok ? await results[1].json() : [];
-                statusEl.textContent = "Live Connected";
-                statusEl.className = "stat-val ok";
-                if (marketData.length > 0 && marketData[0].updated_at) {
-                    const dt = new Date(marketData[0].updated_at);
-                    document.getElementById("lastSync").textContent =
-                        dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
-                }
-            } catch (e) {
-                statusEl.textContent = "Sync Error";
-                statusEl.className = "stat-val err";
-            }
-            renderCards();
-            renderNews();
-        }
-
-        document.querySelectorAll(".m-pill").forEach(function (btn) {
-            btn.addEventListener("click", function () {
-                currentMarket = btn.getAttribute("data-market");
-                document.querySelectorAll(".m-pill").forEach(function (el) {
-                    el.classList.remove("active");
-                });
-                btn.classList.add("active");
-                renderCards();
-            });
-        });
-
-        document.querySelectorAll(".t-pill").forEach(function (btn) {
-            btn.addEventListener("click", function () {
-                currentType = btn.getAttribute("data-type");
-                document.querySelectorAll(".t-pill").forEach(function (el) {
-                    el.classList.remove("active");
-                });
-                btn.classList.add("active");
-                renderCards();
-            });
-        });
-
-        document.getElementById("watchlistBtn").addEventListener("click", function () {
-            showWatchlistOnly = !showWatchlistOnly;
-            this.classList.toggle("active", showWatchlistOnly);
-            renderCards();
-        });
-
-        document.getElementById("searchInput").addEventListener("input", renderCards);
-        document.getElementById("calcPrice").addEventListener("input", calculateGain);
-        document.getElementById("calcGmp").addEventListener("input", calculateGain);
-        document.getElementById("calcQty").addEventListener("input", calculateGain);
-        document.getElementById("closeModalBtn").addEventListener("click", closeModal);
-        document.getElementById("detailModal").addEventListener("click", function (e) {
-            if (e.target === this) closeModal();
-        });
-
-        document.getElementById("radarGrid").addEventListener("click", function (e) {
-            const starBtn = e.target.closest("[data-star-id]");
-            if (starBtn) {
-                e.stopPropagation();
-                const rawId = starBtn.getAttribute("data-star-id");
-                const found = marketData.find(function (x) { return String(x.id) === String(rawId); });
-                const key = found ? found.id : rawId;
-                watchlist = watchlist.includes(key)
-                    ? watchlist.filter(function (x) { return x !== key; })
-                    : watchlist.concat([key]);
-                try { localStorage.setItem("gsr_watchlist", JSON.stringify(watchlist)); } catch (err) {}
-                document.getElementById("watchCount").textContent = watchlist.length;
-                renderCards();
-                return;
-            }
-            const card = e.target.closest("[data-id]");
-            if (card) {
-                openDetails(card.getAttribute("data-id"));
-            }
-        });
-
-        document.getElementById("watchCount").textContent = watchlist.length;
-        calculateGain();
-        loadLiveData();
-    </script>
-</body>
-</html>
+            if (!posNews.length) {
+                box.innerHTML = '<div class="card" style="grid
