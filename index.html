@@ -366,13 +366,17 @@
         }
 
         function parseMovePct(item) {
-            if (typeof item.change_pct === "number" && !Number.isNaN(item.change_pct)) {
-                return item.change_pct;
-            }
-            const raw = String(item.est_listing || "");
-            const m = raw.match(/([+-]?\d+(?:\.\d+)?)\s*%/);
-            return m ? parseFloat(m[1]) : null;
-        }
+    if (typeof item.change_pct === "number" && !Number.isNaN(item.change_pct)) {
+        return item.change_pct;
+    }
+    const raw = String(item.est_listing || "");
+    const pctIdx = raw.indexOf("%");
+    if (pctIdx === -1) return null;
+    const before = raw.slice(0, pctIdx).trim().split(" ").pop();
+    const num = parseFloat(before);
+    return Number.isNaN(num) ? null : num;
+}
+
 
         function calculateGain() {
             const p = parseFloat(document.getElementById("calcPrice").value) || 0;
